@@ -40,6 +40,45 @@ float frameTime(const std::string& anim) {
     return 0.1f;
 }
 
+// A palette swap for building new classes out of existing sprite art. Each band picks out colored
+// pixels whose hue falls in [lo, hi] (degrees), rotates their hue and scales saturation/brightness.
+// Near-grey pixels (steel, white coats) are scaled by `greyVal`. Skin tones are never touched.
+struct HueBand {
+    float lo, hi, shift, sat, val;
+};
+struct Recolor {
+    std::vector<HueBand> bands;
+    float greyVal = 1;
+};
+
+Image recolorImage(const char* png, const Recolor& rc) {
+    Image img = LoadImage(png);
+    ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    Color* px = static_cast<Color*>(img.data);
+    for (int i = 0, n = img.width * img.height; i < n; ++i) {
+        Color c = px[i];
+        if (c.a < 8) continue;
+        Vector3 hsv = ColorToHSV(c);
+        float h = hsv.x, sat = hsv.y, v = hsv.z;
+        bool skin = h >= 8 && h <= 42 && sat > 0.15f && sat < 0.75f && v > 0.45f;
+        if (sat <= 0.18f) {
+            v = std::min(1.0f, v * rc.greyVal);
+        } else if (!skin) {
+            for (const HueBand& b : rc.bands) {
+                if (h < b.lo || h > b.hi) continue;
+                h = std::fmod(h + b.shift + 360.0f, 360.0f);
+                sat = std::min(1.0f, sat * b.sat);
+                v = std::min(1.0f, v * b.val);
+                break;
+            }
+        }
+        Color out = ColorFromHSV(h, sat, v);
+        out.a = c.a;
+        px[i] = out;
+    }
+    return img;
+}
+
 bool pressed(int key) { return IsKeyPressed(key) || IsKeyPressedRepeat(key); }
 int manhattan(int x0, int y0, int x1, int y1) { return std::abs(x0 - x1) + std::abs(y0 - y1); }
 Vector2 tileCenter(float x, float y) { return {x * TILE + TILE / 2.0f, y * TILE + TILE / 2.0f}; }
@@ -75,6 +114,7 @@ const char* weaponTypeName(WeaponType t) {
 
 Game::Game(bool autoplay, int startChapter) : rng(std::random_device{}()), autoplay(autoplay) {
     loadSprites();
+    loadArt();
     newCampaign(startChapter);
 }
 
@@ -82,6 +122,46 @@ Game::~Game() {
     for (auto& [name, sprite] : sprites) {
         UnloadTexture(sprite.tex);
         UnloadTexture(sprite.battleTex);
+    }
+    for (auto& [name, layers] : backdrops)
+        for (auto& t : layers) UnloadTexture(t);
+    if (fireballFrames) UnloadTexture(fireball);
+}
+
+void Game::loadArt() {
+    for (const char* name : {"forest", "mountains"}) {
+        std::vector<Texture2D> layers;
+        for (int i = 1;; ++i) {
+            std::string path = findAsset(TextFormat("backgrounds/%s/%d.png", name, i));
+            if (path.empty()) break;
+            Texture2D t = LoadTexture(path.c_str());
+            SetTextureFilter(t, TEXTURE_FILTER_POINT);
+            layers.push_back(t);
+        }
+        if (!layers.empty()) backdrops[name] = layers;
+    }
+    std::string fb = findAsset("effects/fireball.png");
+    if (!fb.empty()) {
+        fireball = LoadTexture(fb.c_str());
+        SetTextureFilter(fireball, TEXTURE_FILTER_POINT);
+        fireballFrames = fireball.width / (fireball.height * 2);  // frames are 2:1
+    }
+}
+
+// Pick the battle backdrop from where the defender stands, else from the chapter's setting.
+const std::vector<Texture2D>* Game::backdropFor() const {
+    auto get = [&](const char* n) {
+        auto it = backdrops.find(n);
+        return it == backdrops.end() ? nullptr : &it->second;
+    };
+    Terrain t = map.at(units[combatD].x, units[combatD].y);
+    if (t == Terrain::Forest) return get("forest");
+    if (t == Terrain::Mountain || t == Terrain::Peak) return get("mountains");
+    switch (chapter) {
+        case 0: return get("forest");     // the Border Fields
+        case 2: return get("mountains");  // Ember Peak
+        case 3: return get("mountains");  // the Drowned Ford, in the valley below the peak
+        default: return nullptr;          // city and castle: no backdrop yet
     }
 }
 
@@ -146,6 +226,35 @@ void Game::loadSprites() {
                 }
             }
         }
+        sp.png = png;
+        sprites[cls] = sp;
+    }
+
+    // Classes drawn as palette swaps of an existing atlas (same animations, new colors).
+    struct Variant {
+        const char* cls;
+        const char* base;
+        Recolor rc;
+    };
+    const Variant variants[] = {
+        // purple robe -> crimson, teal lining -> near-black
+        {"Sorcerer", "Mage", {{{245, 330, 85, 1.15f, 0.85f}, {140, 235, 0, 0.25f, 0.45f}}, 0.8f}},
+        // blue caparison and trim -> gold, steel a shade brighter
+        {"Paladin", "Cavalier", {{{180, 260, -170, 1.0f, 1.25f}}, 1.12f}},
+        // white pegasus -> shadowed, everything colored shifted toward violet
+        {"Dark Flier", "Pegasus Knight", {{{0, 360, 120, 1.0f, 0.7f}}, 0.38f}},
+    };
+    for (const auto& [cls, base, rc] : variants) {
+        auto it = sprites.find(base);
+        if (it == sprites.end() || it->second.png.empty()) continue;
+        Sprite sp = it->second;
+        Image img = recolorImage(sp.png.c_str(), rc);
+        sp.tex = LoadTextureFromImage(img);
+        GenTextureMipmaps(&sp.tex);
+        SetTextureFilter(sp.tex, TEXTURE_FILTER_TRILINEAR);
+        sp.battleTex = LoadTextureFromImage(img);
+        SetTextureFilter(sp.battleTex, TEXTURE_FILTER_POINT);
+        UnloadImage(img);
         sprites[cls] = sp;
     }
 }
@@ -178,14 +287,35 @@ void Game::startChapter() {
     map = lv.map;
     objective = lv.objective;
     chapterName = lv.name;
+    villages = lv.villages;
     units.clear();
-    for (size_t i = 0; i < roster.size() && i < lv.starts.size(); ++i) {
-        Unit u = roster[i];
-        u.x = lv.starts[i].first;
-        u.y = lv.starts[i].second;
-        units.push_back(u);
-    }
     units.insert(units.end(), lv.units.begin(), lv.units.end());
+    // Deploy the army: the level's start tiles first, then (for recruits beyond them) the nearest open tiles.
+    std::vector<Unit> army;
+    for (size_t i = 0; i < roster.size(); ++i) {
+        Unit u = roster[i];
+        if (i < lv.starts.size()) {
+            u.x = lv.starts[i].first;
+            u.y = lv.starts[i].second;
+        } else {
+            auto [sx, sy] = lv.starts.back();
+            int best = INT_MAX;
+            for (int y = 0; y < map.h; ++y)
+                for (int x = 0; x < map.w; ++x) {
+                    bool taken = false;
+                    for (const Unit& o : army) taken |= o.x == x && o.y == y;
+                    for (const Unit& o : units) taken |= o.x == x && o.y == y;
+                    int d = std::abs(x - sx) + std::abs(y - sy);
+                    if (!taken && moveCost(map.at(x, y), u.moveType) > 0 && d < best) {
+                        best = d;
+                        u.x = x;
+                        u.y = y;
+                    }
+                }
+        }
+        army.push_back(u);
+    }
+    units.insert(units.begin(), army.begin(), army.end());
     for (auto& u : units) {
         u.drawX = static_cast<float>(u.x);
         u.drawY = static_cast<float>(u.y);
@@ -203,6 +333,70 @@ void Game::startChapter() {
     cursorX = units[lord].x;
     cursorY = units[lord].y;
     beginPhase(Team::Player);
+    if (!lv.intro.empty()) say(lv.intro, [this] { state = State::Banner; });
+}
+
+// ---------------------------------------------------------------------------
+// Dialogue, villages and recruiting
+// ---------------------------------------------------------------------------
+
+void Game::say(std::vector<Line> lines, std::function<void()> then) {
+    if (lines.empty()) {
+        if (then) then();
+        return;
+    }
+    dialogue = std::move(lines);
+    dialogueIndex = 0;
+    dialogueT = 0;
+    afterDialogue = std::move(then);
+    state = State::Dialogue;
+}
+
+Village* Game::villageAt(int x, int y) {
+    for (auto& v : villages)
+        if (v.x == x && v.y == y) return &v;
+    return nullptr;
+}
+
+void Game::visit(int ui) {
+    Village* v = villageAt(units[ui].x, units[ui].y);
+    if (!v) return;
+    Unit& u = units[ui];
+    std::string got;
+    if (v->stat < 0) {
+        u.weapon.might += v->amount;
+        if (u.weapon.name.back() != '+') u.weapon.name += "+";
+        got = TextFormat("%s's %s is reforged: Mt +%d!", u.name.c_str(), u.weapon.name.c_str(), v->amount);
+    } else {
+        u.stats.*kStatMembers[v->stat] += v->amount;
+        if (v->stat == 0) u.hp += v->amount;  // max HP up heals by the same amount
+        got = TextFormat("%s uses the %s: %s +%d!", u.name.c_str(), v->gift.c_str(), kStatNames[v->stat], v->amount);
+    }
+    addPopup(u.x, u.y, v->gift, {255, 220, 120, 255});
+    audio.play(Sfx::LevelUp);
+    map.tiles[idx(u.x, u.y)] = Terrain::Visited;
+    std::vector<Line> lines = {{"Villager", v->villager}, {"", got}};
+    villages.erase(villages.begin() + (v - villages.data()));
+    message = got;
+    say(lines, [this, ui] {
+        units[ui].done = true;
+        afterAction();
+    });
+}
+
+void Game::recruit(int lord, int target) {
+    std::vector<Line> lines = units[target].recruitTalk;
+    say(lines, [this, lord, target] {
+        Unit& t = units[target];
+        t.team = Team::Player;
+        t.recruitTalk.clear();
+        t.done = true;
+        units[lord].done = true;
+        message = t.name + " joined the army!";
+        addPopup(t.x, t.y, "JOINED!", {120, 200, 255, 255});
+        audio.play(Sfx::LevelUp);
+        afterAction();
+    });
 }
 
 int Game::unitAt(int x, int y) const {
@@ -308,6 +502,14 @@ std::vector<int> Game::targetsFrom(int ui, int x, int y, ActionKind kind) const 
     }
     // Healers can also mend themselves, wherever they end up standing.
     if (kind == ActionKind::Heal && u.weapon.type == WeaponType::Staff && u.hp < u.stats.hp) out.push_back(ui);
+    // Talk: Rowan can win over an adjacent enemy who has something to say.
+    if (kind == ActionKind::Talk && u.isLord) {
+        for (size_t i = 0; i < units.size(); ++i) {
+            const Unit& t = units[i];
+            if (t.alive && t.team != u.team && !t.recruitTalk.empty() && manhattan(x, y, t.x, t.y) == 1)
+                out.push_back(static_cast<int>(i));
+        }
+    }
     // Rescue: any adjacent ally, as long as neither side is already carrying someone.
     if (kind == ActionKind::Rescue && u.carrying < 0) {
         for (size_t i = 0; i < units.size(); ++i) {
@@ -508,6 +710,18 @@ void Game::finishMove() {
         }
         return;
     }
+    if (u.ai == AIMode::Raider && villageAt(u.x, u.y)) {
+        Village* v = villageAt(u.x, u.y);
+        villages.erase(villages.begin() + (v - villages.data()));
+        map.tiles[idx(u.x, u.y)] = Terrain::Rubble;
+        addPopup(u.x, u.y, "RAZED", {255, 140, 60, 255});
+        audio.play(Sfx::Fire);
+        addShake(0.2f);
+        message = "A village was burned! Its gift is lost.";
+        u.done = true;
+        afterAction();
+        return;
+    }
     if (aiTarget >= 0 && units[aiTarget].alive) {
         if (aiAction == ActionKind::Heal) startHeal(active, aiTarget);
         else startCombat(active, aiTarget);
@@ -524,6 +738,8 @@ void Game::openActionMenu() {
     if (!targetsFrom(active, u.x, u.y, ActionKind::Heal).empty()) menu.push_back("Heal");
     if (!targetsFrom(active, u.x, u.y, ActionKind::Rescue).empty()) menu.push_back("Rescue");
     if (!dropTiles(active).empty()) menu.push_back("Drop");
+    if (!targetsFrom(active, u.x, u.y, ActionKind::Talk).empty()) menu.insert(menu.begin(), "Talk");
+    if (u.team == Team::Player && map.at(u.x, u.y) == Terrain::Village) menu.insert(menu.begin(), "Visit");
     menu.push_back("Wait");
     // Rescue is never the default: an accidental confirm shouldn't pick up an ally.
     menuIndex = menu.front() == "Rescue" ? static_cast<int>(menu.size()) - 1 : 0;
@@ -559,6 +775,13 @@ void Game::startCombat(int a, int d) {
     landed[0] = landed[1] = false;
     message = units[a].name + " attacks " + units[d].name + "!";
     state = State::Combat;
+    for (int ui : {a, d}) {
+        if (units[ui].bossTalk.empty()) continue;
+        std::vector<Line> lines = std::move(units[ui].bossTalk);
+        units[ui].bossTalk.clear();
+        say(lines, [this] { state = State::Combat; });
+        break;
+    }
 }
 
 void Game::startHeal(int h, int t) {
@@ -566,7 +789,7 @@ void Game::startHeal(int h, int t) {
     combatD = t;
     combatIsHeal = true;
     Unit& target = units[t];
-    int amt = std::min(units[h].stats.mag + 10, target.stats.hp - target.hp);
+    int amt = std::min(units[h].stats.mag + 10 + units[h].weapon.might, target.stats.hp - target.hp);
     target.hp += amt;
     addPopup(target.x, target.y, "+" + std::to_string(amt), kHealColor);
     audio.play(Sfx::Heal);
@@ -586,6 +809,7 @@ void Game::applyStrike(const Strike& s) {
         audio.play(wt == WeaponType::Bow ? Sfx::Arrow : wt == WeaponType::Tome ? Sfx::Fire : Sfx::Hit);
         if (s.crit) audio.play(Sfx::Crit);
         if (target.hp == 0) audio.play(Sfx::Death);
+        addShake(s.crit ? 0.45f : target.hp == 0 ? 0.3f : 0.12f);
     }
     if (s.hit) landed[s.byAttacker ? 0 : 1] = true;
     if (!s.hit) addPopup(target.x, target.y, "MISS", {220, 220, 230, 255});
@@ -723,6 +947,19 @@ void Game::runAI(int ui) {
         return;
     }
 
+    // Raiders make for a village they can reach this turn before anything else.
+    if (u.ai == AIMode::Raider) {
+        int best = -1;
+        for (const Village& v : villages) {
+            int t = idx(v.x, v.y);
+            if (standable(ui, r, t) && (best < 0 || r.cost[t] < r.cost[best])) best = t;
+        }
+        if (best >= 0) {
+            startMove(ui, pathTo(r, best), true);
+            return;
+        }
+    }
+
     // Score every (tile, target) pair reachable this turn.
     double bestScore = -1e9;
     int bestTile = -1;
@@ -752,14 +989,16 @@ void Game::runAI(int ui) {
         return;
     }
 
-    if (u.ai == AIMode::Charge) {
-        // Find the cheapest tile (ignoring this turn's movement limit) to attack anyone from,
-        // then walk as far along that path as this turn allows.
+    if (u.ai == AIMode::Charge || u.ai == AIMode::Raider) {
+        // Find the cheapest tile (ignoring this turn's movement limit) to attack anyone from (raiders: the
+        // nearest village while any remain), then walk as far along that path as this turn allows.
         Reach full = computeReach(ui, INT_MAX / 2);
+        bool raiding = u.ai == AIMode::Raider && !villages.empty();
         int goal = -1, goalCost = INT_MAX;
         for (int t = 0; t < n; ++t) {
             if (!standable(ui, full, t) || full.cost[t] >= goalCost) continue;
-            if (!targetsFrom(ui, t % map.w, t / map.w, ActionKind::Attack).empty()) {
+            if (raiding ? villageAt(t % map.w, t / map.w) != nullptr
+                        : !targetsFrom(ui, t % map.w, t / map.w, ActionKind::Attack).empty()) {
                 goal = t;
                 goalCost = full.cost[t];
             }
@@ -836,10 +1075,17 @@ Game::Input Game::readInput() {
         in.dy = py;
     }
 
-    if (pressed(KEY_LEFT) || pressed(KEY_A)) in.dx = -1;
-    if (pressed(KEY_RIGHT) || pressed(KEY_D)) in.dx = 1;
-    if (pressed(KEY_UP) || pressed(KEY_W)) in.dy = -1;
-    if (pressed(KEY_DOWN) || pressed(KEY_S)) in.dy = 1;
+    // Holding Shift moves the cursor four tiles at a time.
+    int stride = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 4 : 1;
+    if (pressed(KEY_LEFT) || pressed(KEY_A)) in.dx = -stride;
+    if (pressed(KEY_RIGHT) || pressed(KEY_D)) in.dx = stride;
+    if (pressed(KEY_UP) || pressed(KEY_W)) in.dy = -stride;
+    if (pressed(KEY_DOWN) || pressed(KEY_S)) in.dy = stride;
+    for (int k = 0; k < 9; ++k)
+        if (IsKeyPressed(KEY_ONE + k) || IsKeyPressed(KEY_KP_1 + k)) in.pick = k;
+    in.endTurn = IsKeyPressed(KEY_P);
+    in.lord = IsKeyPressed(KEY_L) || IsKeyPressed(KEY_HOME);
+    in.help = IsKeyPressed(KEY_H) || IsKeyPressed(KEY_F1) || IsKeyPressed(KEY_SLASH);
     in.confirm |= IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE) ||
                  IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     in.cancel |= IsKeyPressed(KEY_X) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_ESCAPE) ||
@@ -888,6 +1134,19 @@ void Game::updatePlayerIdle(const Input& in) {
             }
         }
     }
+    if (in.lord) {
+        cursorX = units[lordIndex()].x;
+        cursorY = units[lordIndex()].y;
+    }
+    if (in.endTurn) {
+        audio.play(Sfx::Select);
+        bool anyLeft = std::any_of(units.begin(), units.end(), [](const Unit& u) {
+            return u.alive && u.team == Team::Player && !u.done && u.carriedBy < 0;
+        });
+        if (anyLeft) openMapMenu();  // End Turn is highlighted, so P then Z/Enter ends it
+        else beginPhase(Team::Enemy);
+        return;
+    }
     if (inspect >= 0 && !units[inspect].alive) inspect = -1;
     if (in.cancel) inspect = -1;
     if (!in.confirm) return;
@@ -906,6 +1165,10 @@ void Game::updatePlayerIdle(const Input& in) {
 
 void Game::updateSelected(const Input& in) {
     moveCursor(in);
+    if (in.lord) {
+        cursorX = units[lordIndex()].x;
+        cursorY = units[lordIndex()].y;
+    }
     int t = idx(cursorX, cursorY);
     // Hovering an enemy in range previews the walk to the tile we'd attack from.
     int foe = unitAt(cursorX, cursorY);
@@ -934,7 +1197,13 @@ void Game::updateSelected(const Input& in) {
 
 void Game::updateMenu(const Input& in) {
     int n = static_cast<int>(menu.size());
-    if (in.dy) menuIndex = (menuIndex + in.dy + n) % n;
+    if (in.dy) menuIndex = ((menuIndex + (in.dy > 0 ? 1 : -1)) % n + n) % n;
+    bool picked = in.pick >= 0 && in.pick < n;
+    if (picked) menuIndex = in.pick;
+    if (in.endTurn && menuKind == MenuKind::Map) {  // P twice ends the turn
+        picked = true;
+        menuIndex = 0;
+    }
     Rectangle r = menuRect();
     bool mouseInMenu = CheckCollisionPointRec(in.mouse, r);
     if (mouseInMenu && in.mouseMoved) {
@@ -959,7 +1228,7 @@ void Game::updateMenu(const Input& in) {
         return;
     }
     // A left click outside the menu shouldn't pick whatever item happens to be highlighted.
-    if (!in.confirm || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !mouseInMenu)) return;
+    if (!picked && (!in.confirm || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !mouseInMenu))) return;
 
     const std::string& choice = menu[menuIndex];
     audio.play(Sfx::Select);
@@ -970,8 +1239,13 @@ void Game::updateMenu(const Input& in) {
         cursorX = targets[0] % map.w;
         cursorY = targets[0] / map.w;
         state = State::Target;
-    } else if (choice == "Attack" || choice == "Heal" || choice == "Rescue") {
-        actionKind = choice == "Attack" ? ActionKind::Attack : choice == "Heal" ? ActionKind::Heal : ActionKind::Rescue;
+    } else if (choice == "Visit") {
+        visit(active);
+    } else if (choice == "Attack" || choice == "Heal" || choice == "Rescue" || choice == "Talk") {
+        actionKind = choice == "Attack" ? ActionKind::Attack
+                     : choice == "Heal" ? ActionKind::Heal
+                     : choice == "Talk" ? ActionKind::Talk
+                                        : ActionKind::Rescue;
         targets = targetsFrom(active, units[active].x, units[active].y, actionKind);
         targetIndex = 0;
         cursorX = units[targets[0]].x;
@@ -1012,6 +1286,7 @@ void Game::updateTarget(const Input& in) {
     } else if (in.confirm) {
         if (actionKind == ActionKind::Attack) startCombat(active, targets[targetIndex]);
         else if (actionKind == ActionKind::Heal) startHeal(active, targets[targetIndex]);
+        else if (actionKind == ActionKind::Talk) recruit(active, targets[targetIndex]);
         else if (actionKind == ActionKind::Rescue) {
             rescue(active, targets[targetIndex]);
             units[active].done = true;
@@ -1042,6 +1317,16 @@ void Game::update(float dt) {
     }
     audio.setBattle(state == State::Combat && !combatIsHeal);
     audio.update(dt);
+    if (in.help) showHelp = !showHelp;
+    if (showHelp && (in.cancel || in.confirm)) {  // any confirm/cancel closes the overlay without acting
+        showHelp = false;
+        in = Input{};
+    }
+    if (showHelp) {  // the overlay swallows map input while it's open
+        in.dx = in.dy = in.cycle = 0;
+        in.pick = -1;
+        in.endTurn = in.lord = in.danger = in.mouseMoved = false;
+    }
     if (in.togglePanel) {
         panelHidden = !panelHidden;
         message = panelHidden ? "Side panel: hidden (Tab to show)" : "Side panel: shown";
@@ -1050,7 +1335,12 @@ void Game::update(float dt) {
         battleScenes = !battleScenes;
         message = battleScenes ? "Battle scenes: ON" : "Battle scenes: OFF";
     }
+    shake = std::max(0.0f, shake - dt);
     if (state == State::Combat && sceneActive && in.fast) dt *= 3;
+    // Holding Z (or A) also speeds up the enemy phase.
+    if (in.fast && (state == State::AITurn || (state == State::Moving && moveByAI) ||
+                    (state == State::Combat && !sceneActive && isAIPhase())))
+        dt *= 3;
     for (auto& p : popups) p.t += dt;
     popups.erase(std::remove_if(popups.begin(), popups.end(), [](const Popup& p) { return p.t > 1.0f; }),
                  popups.end());
@@ -1100,6 +1390,29 @@ void Game::update(float dt) {
             }
             break;
         case State::AITurn: updateAI(dt); break;
+        case State::Dialogue: {
+            dialogueT += dt;
+            const std::string& text = dialogue[dialogueIndex].text;
+            bool typed = dialogueT * 60 >= text.size();
+            if (in.cancel) {  // X skips the whole conversation
+                dialogueIndex = dialogue.size();
+            } else if (in.confirm || (autoplay && dialogueT > 0.3f)) {
+                if (!typed && !autoplay) {
+                    dialogueT = 1e3f;  // first press finishes typing the line
+                } else {
+                    ++dialogueIndex;
+                    dialogueT = 0;
+                    if (dialogueIndex < dialogue.size()) audio.play(Sfx::Cursor);
+                }
+            }
+            if (dialogueIndex >= dialogue.size()) {
+                dialogue.clear();
+                auto then = std::move(afterDialogue);
+                afterDialogue = nullptr;
+                if (then) then();
+            }
+            break;
+        }
         case State::Victory:
             if (in.confirm || (autoplay && !over())) {
                 audio.play(Sfx::Select);
@@ -1190,6 +1503,17 @@ void Game::drawTile(int x, int y) const {
                     DrawRectangleLinesEx({px + bx, py + row * 16.0f, 16, 16}, 1, {132, 124, 108, 255});
             }
             break;
+        case Terrain::Village:
+        case Terrain::Visited: {
+            bool open = t == Terrain::Village;
+            DrawRectangleRec({px + 6, py + 40, 36, 4}, {150, 130, 96, 255});  // path
+            DrawRectangleRec({px + 10, py + 20, 28, 20}, open ? Color{226, 208, 170, 255} : Color{170, 160, 140, 255});
+            DrawTriangle({px + 24, py + 6}, {px + 6, py + 21}, {px + 42, py + 21},
+                         open ? Color{196, 70, 52, 255} : Color{120, 96, 90, 255});
+            DrawRectangleRec({px + 20, py + 28, 8, 12}, open ? Color{110, 70, 40, 255} : Color{70, 60, 56, 255});
+            if (open) DrawRectangleRec({px + 31, py + 25, 5, 5}, {255, 220, 120, 255});  // lit window
+            break;
+        }
         case Terrain::Rubble:
             for (auto [ox, oy, r] : {std::tuple{12.0f, 30.0f, 8.0f}, std::tuple{30.0f, 34.0f, 6.0f},
                                      std::tuple{26.0f, 16.0f, 7.0f}, std::tuple{38.0f, 12.0f, 4.0f}}) {
@@ -1241,7 +1565,9 @@ void Game::drawHighlights() const {
         const Unit& u = units[active];
         for (int t = 0; t < map.w * map.h; ++t) {
             int d = manhattan(u.x, u.y, t % map.w, t / map.w);
-            range[t] = actionKind == ActionKind::Rescue ? d == 1 : d >= u.weapon.minRange && d <= u.weapon.maxRange;
+            range[t] = actionKind == ActionKind::Rescue || actionKind == ActionKind::Talk
+                           ? d == 1
+                           : d >= u.weapon.minRange && d <= u.weapon.maxRange;
         }
         fillMask(range, actionKind == ActionKind::Attack ? kAttackColor : actionKind == ActionKind::Heal ? kHealColor : kMoveColor, 0.35f);
     }
@@ -1330,11 +1656,48 @@ bool Game::drawUnitSprite(int ui, Vector2 feet, float scale, bool faceLeft, Colo
     }
     if (battle) scale *= sp.battleScale;
 
+    // Fill in for animations the atlas doesn't have (or barely has) with motion on the frame we picked:
+    // breathing for one-frame idles, a recoil for hurt, a lean-and-hop for dodge, and a topple for death.
+    float rot = 0, ox = 0, oy = 0, sx = 1, sy = 1;
+    float back = faceLeft ? 1.0f : -1.0f;  // screen direction (and rotation sign) that leans away from the foe
+    float t = std::max(0.0f, pick.t);
+    auto frames = [&](const char* n) { auto f = sp.anims.find(n); return f == sp.anims.end() ? 0 : f->second.frames; };
+    auto ease = [](float x) { x = std::clamp(x, 0.0f, 1.0f); return x * x * (3 - 2 * x); };
+    std::string want = pick.name;
+    if (want == "idle" && frames("idle") <= 3) {
+        float b = std::sin(t * 2.6f);
+        sy = 1 + 0.02f * b;
+        sx = 1 - 0.008f * b;
+    } else if (want == "walk" && frames("walk") <= 3) {
+        oy = -std::fabs(std::sin(t * 14.0f)) * 3 * scale;
+    } else if (want == "hurt" && !frames("hurt")) {
+        float k = std::sin(std::clamp(t / 0.4f, 0.0f, 1.0f) * PI);
+        rot = back * 12 * k;
+        ox = back * 10 * k * scale;
+        if (t < 0.25f) tint = {255, 110, 110, tint.a};
+    } else if (want == "dodge" && !frames("dodge")) {
+        float k = std::sin(std::clamp(t / 0.45f, 0.0f, 1.0f) * PI);
+        rot = back * 10 * k;
+        ox = back * 18 * k * scale;
+        oy = -12 * k * scale;
+    } else if (want == "death" && !frames("death")) {
+        float k = ease(t / 0.7f);
+        rot = back * 82 * k;
+        oy = 4 * k * scale;
+        if (t < 0.2f) tint = {255, 110, 110, tint.a};
+        else {
+            unsigned char g = static_cast<unsigned char>(255 - 90 * k);
+            tint = {g, g, static_cast<unsigned char>(std::min(255, g + 10)), tint.a};
+        }
+    }
+
     bool flip = faceLeft != sp.facesLeft;
     float cw = static_cast<float>(sp.cellW), ch = static_cast<float>(sp.cellH);
     float ax = flip ? cw - sp.anchorX : static_cast<float>(sp.anchorX);
+    // Rotate and scale about the feet, so leans and topples pivot on the ground.
     DrawTexturePro(battle ? sp.battleTex : sp.tex, {col * cw, row * ch, flip ? -cw : cw, ch},
-                   {feet.x - ax * scale, feet.y - sp.feetY * scale, cw * scale, ch * scale}, {0, 0}, 0, tint);
+                   {feet.x + ox, feet.y + oy, cw * scale * sx, ch * scale * sy},
+                   {ax * scale * sx, sp.feetY * scale * sy}, rot, tint);
     return true;
 }
 
@@ -1389,6 +1752,13 @@ void Game::drawUnits() const {
                 DrawTriangle({c.x + 4, top + 6}, {c.x + 10, top + 8}, {c.x + 10, top}, GOLD);
             }
             drawHpBar(c.x - 18, c.y + 19, 36, 4, u.hp, u.stats.hp);
+            if (!u.recruitTalk.empty() && u.team == Team::Enemy) {  // speech bubble: Rowan can talk to them
+                float bob = std::sin(static_cast<float>(GetTime()) * 3.0f) * 2.0f;
+                Rectangle b{c.x + 8, c.y - 34 + bob, 20, 14};
+                DrawRectangleRounded(b, 0.5f, 6, Fade(WHITE, alpha));
+                DrawTriangle({b.x + 4, b.y + 13}, {b.x + 4, b.y + 19}, {b.x + 10, b.y + 13}, Fade(WHITE, alpha));
+                for (int k = 0; k < 3; ++k) DrawCircleV({b.x + 5 + k * 5.0f, b.y + 7}, 1.5f, Fade(DARKGRAY, alpha));
+            }
             if (u.carrying >= 0) {  // rescue badge: a small team-colored tag with the carried unit's initial
                 Rectangle tag{c.x + 10, c.y - 26, 14, 14};
                 DrawRectangleRec(tag, u.team == Team::Player ? kPlayerColor : kEnemyColor);
@@ -1451,6 +1821,8 @@ void Game::drawMenu() const {
         if (static_cast<int>(i) == menuIndex)
             DrawRectangleRounded({r.x + 4, y, r.width - 8, MENU_ITEM_H - 2.0f}, 0.3f, 6, {80, 110, 200, 255});
         DrawText(menu[i].c_str(), static_cast<int>(r.x + 14), static_cast<int>(y + 6), 18, kText);
+        if (i < 9) DrawText(TextFormat("%d", static_cast<int>(i) + 1), static_cast<int>(r.x + r.width - 22),
+                            static_cast<int>(y + 7), 16, kDim);
     }
 }
 
@@ -1516,6 +1888,12 @@ void Game::drawForecast(int x, int y) const {
         DrawText("Choose a tile to set them down", x, y + 64, 16, kDim);
         return;
     }
+    if (actionKind == ActionKind::Talk) {
+        DrawText("TALK", x, y, 18, {255, 220, 120, 255});
+        DrawText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {255, 130, 130, 255});
+        DrawText("They may lay down their arms...", x, y + 64, 16, kDim);
+        return;
+    }
     if (actionKind == ActionKind::Rescue) {
         DrawText("RESCUE", x, y, 18, {255, 220, 120, 255});
         DrawText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
@@ -1525,7 +1903,7 @@ void Game::drawForecast(int x, int y) const {
     const Unit& d = units[targets[targetIndex]];
     DrawText(actionKind == ActionKind::Heal ? "HEAL" : "COMBAT FORECAST", x, y, 18, {255, 220, 120, 255});
     if (actionKind == ActionKind::Heal) {
-        int amt = std::min(a.stats.mag + 10, d.stats.hp - d.hp);
+        int amt = std::min(a.stats.mag + 10 + a.weapon.might, d.stats.hp - d.hp);
         DrawText(d.name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
         DrawText(TextFormat("HP %d -> %d", d.hp, d.hp + amt), x, y + 64, 20, kText);
         return;
@@ -1596,15 +1974,16 @@ void Game::drawBottomBar() const {
     const char* help = "";
     switch (state) {
         case State::PlayerIdle:
-            help = panelHidden ? "Z: select   X: cancel   R: danger   T: scenes   M: mute   Tab: panel"
-                               : "Z/Enter/Click: select   X: cancel   R: danger zone   T: battle scenes   M: mute   Tab: hide panel";
+            help = panelHidden ? "Z: select   Q/E: next unit   P: end turn   H: help"
+                               : "Z: select   X: cancel   Q/E: next unit   L: Rowan   R: danger   P: end turn   H: all keys";
             break;
         case State::Selected: help = "Choose a destination or an enemy to attack   Z: move   X: cancel"; break;
         case State::Combat: help = sceneActive ? "Hold Z: fast-forward" : ""; break;
-        case State::Menu: help = "Up/Down: choose   Z: confirm   X: back"; break;
+        case State::Menu: help = "Up/Down or 1-9: choose   Z: confirm   X: back"; break;
         case State::Target: help = "Arrows: cycle targets   Z: confirm   X: back"; break;
         case State::LevelUp: help = "Z: continue"; break;
         case State::Victory: help = over() ? "Z/Enter: play again" : "Z/Enter: next chapter"; break;
+        case State::Dialogue: help = "Z: next   X: skip"; break;
         case State::Defeat: help = "Z/Enter: retry chapter"; break;
         default: break;
     }
@@ -1654,12 +2033,25 @@ void Game::drawBattleScene() const {
     int right = units[combatA].team == Team::Player ? combatA : combatD;
     int left = right == combatA ? combatD : combatA;
 
-    DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({34, 44, 86, 255}),
-                           fade({126, 156, 206, 255}));
-    for (int i = 0; i < 7; ++i) {  // distant hills
-        float hx = i * 180.0f - 60, hw = 260;
-        DrawEllipse(static_cast<int>(hx + hw / 2), static_cast<int>(kGround), hw / 2, 60 + (i % 3) * 18.0f,
-                    fade({70, 96, 120, 255}));
+    if (const auto* layers = backdropFor()) {
+        // Pixel-art backdrop, scaled to cover the width with a little slack so the layers can drift apart
+        // (farther layers slower) while the scene plays. The image's own ground sits just under ours.
+        DrawRectangle(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade(BLACK));
+        for (size_t i = 0; i < layers->size(); ++i) {
+            const Texture2D& tex = (*layers)[i];
+            float s = kW * 1.08f / tex.width, w = tex.width * s, h = tex.height * s;
+            float drift = std::fmod(sceneT * (3.0f + 5.0f * i), w - kW);
+            DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)},
+                           {-drift, kGround + 34 - h, w, h}, {0, 0}, 0, fade(WHITE));
+        }
+    } else {
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({34, 44, 86, 255}),
+                               fade({126, 156, 206, 255}));
+        for (int i = 0; i < 7; ++i) {  // distant hills
+            float hx = i * 180.0f - 60, hw = 260;
+            DrawEllipse(static_cast<int>(hx + hw / 2), static_cast<int>(kGround), hw / 2, 60 + (i % 3) * 18.0f,
+                        fade({70, 96, 120, 255}));
+        }
     }
     auto shade = [](Color c, float k) {
         return Color{static_cast<unsigned char>(c.r * k), static_cast<unsigned char>(c.g * k),
@@ -1710,7 +2102,7 @@ void Game::drawBattleScene() const {
         float alpha = 1;
         auto sp = sprites.find(u.className);
         bool deathAnim = sp != sprites.end() && sp->second.anims.count("death");
-        if (u.hp <= 0 && !deathAnim) alpha = s ? 1 - smooth((t - impact - 0.2f) / 0.5f) : 0;
+        if (u.hp <= 0 && !deathAnim) alpha = s ? 1 - smooth((t - impact - 0.55f) / 0.4f) : 0;  // after the topple
         Vector2 feet{fx[k], kFeetY};
         if (!drawUnitSprite(ui, feet, kScale, ui == right, fade(WHITE, alpha), true)) {
             Color body = u.team == Team::Player ? kPlayerColor : kEnemyColor;
@@ -1727,7 +2119,9 @@ void Game::drawBattleScene() const {
         float vx = fx[victim == left ? 0 : 1], sx = fx[striker == left ? 0 : 1];
         float chest = kFeetY - 90, dir = dirOf(striker);
         // Ranged attacks: a projectile flies over in the last moments before impact.
-        if (!melee && t >= impact - 0.3f && t < impact) {
+        // Spells fly even point-blank (a short hop); arrows and thrown weapons only at range.
+        bool cast = units[striker].weapon.type == WeaponType::Tome;
+        if ((!melee || cast) && t >= impact - 0.3f && t < impact) {
             float p = (t - (impact - 0.3f)) / 0.3f;
             float px = sx + dir * 40 + ((vx - dir * 30) - (sx + dir * 40)) * p;
             float py = chest - std::sin(p * PI) * 30;
@@ -1738,9 +2132,20 @@ void Game::drawBattleScene() const {
                     DrawTriangle({px + dir * 8, py - 1}, {px, py + 4}, {px, py - 5}, fade({220, 220, 230, 255}));
                     break;
                 case WeaponType::Tome:
-                    DrawCircleV({px, py}, 20, fade({255, 140, 40, 255}, 0.35f));
-                    DrawCircleV({px, py}, 11, fade({255, 190, 60, 255}));
-                    DrawCircleV({px, py}, 5, fade({255, 250, 210, 255}));
+                    if (fireballFrames) {
+                        // The flame grows a tail as it flies; Elfire (and anything stronger) burns bigger.
+                        float fw = static_cast<float>(fireball.height * 2), fh = static_cast<float>(fireball.height);
+                        int f = std::min(fireballFrames - 1, static_cast<int>(p * fireballFrames * 1.4f));
+                        float sc = units[striker].weapon.might >= 8 ? 3.8f : 3.0f;
+                        // The art flies right with the ball at its right end; flip to fly left.
+                        DrawTexturePro(fireball, {f * fw, 0, dir > 0 ? fw : -fw, fh},
+                                       {px - (dir > 0 ? fw * sc * 0.8f : fw * sc * 0.2f), py - fh * sc / 2, fw * sc, fh * sc},
+                                       {0, 0}, 0, fade(WHITE));
+                    } else {
+                        DrawCircleV({px, py}, 20, fade({255, 140, 40, 255}, 0.35f));
+                        DrawCircleV({px, py}, 11, fade({255, 190, 60, 255}));
+                        DrawCircleV({px, py}, 5, fade({255, 250, 210, 255}));
+                    }
                     break;
                 default:  // thrown lance / axe
                     DrawLineEx({px - dir * 60, py + 6}, {px, py}, 4, fade({140, 110, 80, 255}));
@@ -1802,6 +2207,11 @@ void Game::drawBattleScene() const {
 
 void Game::draw() const {
     DrawRectangle(0, 0, SCREEN_W, SCREEN_H, kPanelBg);  // not ClearBackground: main letterboxes around us
+    rlPushMatrix();
+    if (shake > 0) {
+        float t = static_cast<float>(GetTime()), k = std::min(shake, 0.5f) * 18;
+        rlTranslatef(std::sin(t * 97) * k, std::cos(t * 71) * k, 0);
+    }
     for (int y = 0; y < map.h; ++y)
         for (int x = 0; x < map.w; ++x) drawTile(x, y);
     drawHighlights();
@@ -1843,5 +2253,98 @@ void Game::draw() const {
     } else {
         drawBattleScene();
     }
+    rlPopMatrix();
+    drawDialogue();
     drawBottomBar();
+    drawHelp();
+}
+
+void Game::drawDialogue() const {
+    if (state != State::Dialogue || dialogueIndex >= dialogue.size()) return;
+    const Line& line = dialogue[dialogueIndex];
+    float h = 150, w = MAP_PX_W - 40.0f;
+    Rectangle r{20, 14, w, h};  // top of the map: armies deploy along the bottom
+    DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.25f));
+    DrawRectangleRounded(r, 0.08f, 8, {20, 24, 48, 240});
+    DrawRectangleRoundedLinesEx(r, 0.08f, 8, 2, {180, 190, 230, 255});
+
+    // Portrait: the speaker's own sprite, standing in a framed window on the left.
+    int speaker = -1;
+    for (size_t i = 0; i < units.size(); ++i)
+        if (!line.speaker.empty() && units[i].name == line.speaker && units[i].alive) speaker = static_cast<int>(i);
+    float textX = r.x + 24;
+    if (speaker >= 0) {
+        Rectangle pf{r.x + 12, r.y + 12, 120, h - 24};
+        Color team = units[speaker].team == Team::Player ? Color{40, 70, 140, 255} : Color{120, 40, 40, 255};
+        DrawRectangleRec(pf, team);
+        DrawRectangleLinesEx(pf, 2, {220, 200, 150, 255});
+        BeginScissorMode(static_cast<int>(pf.x), static_cast<int>(pf.y), static_cast<int>(pf.width),
+                         static_cast<int>(pf.height));
+        drawUnitSprite(speaker, {pf.x + pf.width / 2, pf.y + pf.height + 14}, 1.15f, false, WHITE, true);
+        EndScissorMode();
+        textX = pf.x + pf.width + 18;
+    }
+    if (!line.speaker.empty())
+        DrawText(line.speaker.c_str(), static_cast<int>(textX), static_cast<int>(r.y + 14), 22, {255, 220, 120, 255});
+
+    // Type the text out, wrapping on word boundaries.
+    size_t shown = std::min(line.text.size(), static_cast<size_t>(dialogueT * 60));
+    std::string text = line.text.substr(0, shown);
+    float maxW = r.x + r.width - 20 - textX, y = r.y + (line.speaker.empty() ? 30 : 48);
+    std::string row, word;
+    auto flush = [&] {
+        DrawText(row.c_str(), static_cast<int>(textX), static_cast<int>(y), 20, kText);
+        y += 26;
+        row.clear();
+    };
+    for (size_t i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text[i] == ' ') {
+            std::string candidate = row.empty() ? word : row + " " + word;
+            if (MeasureText(candidate.c_str(), 20) > maxW && !row.empty()) {
+                flush();
+                row = word;
+            } else {
+                row = candidate;
+            }
+            word.clear();
+        } else {
+            word += text[i];
+        }
+    }
+    if (!row.empty()) flush();
+    if (shown == line.text.size() && std::fmod(GetTime(), 1.0) < 0.6)
+        DrawTriangle({r.x + r.width - 30, r.y + h - 24}, {r.x + r.width - 22, r.y + h - 14},
+                     {r.x + r.width - 14, r.y + h - 24}, {255, 220, 120, 255});
+}
+
+void Game::drawHelp() const {
+    if (!showHelp) return;
+    static const char* rows[][2] = {
+        {"Arrows / WASD", "Move cursor (hold Shift: 4 tiles)"},
+        {"Z / Enter / Space", "Select, confirm"},
+        {"X / Esc / Backspace", "Cancel, undo move"},
+        {"1 - 9", "Pick a menu item"},
+        {"Q / E", "Previous / next unit that can act"},
+        {"L / Home", "Jump to Rowan"},
+        {"P", "End turn (press twice if units remain)"},
+        {"R", "Toggle enemy danger zone"},
+        {"Hold Z", "Fast-forward battle scene"},
+        {"T", "Toggle battle scenes"},
+        {"Tab", "Hide / show side panel"},
+        {"F / F11", "Fullscreen"},
+        {"M", "Mute"},
+        {"H / F1 / ?", "Show / hide this help"},
+    };
+    int n = static_cast<int>(sizeof rows / sizeof rows[0]);
+    float w = 560, h = 70.0f + n * 26;
+    Rectangle r{(viewWidth() - w) / 2, (SCREEN_H - h) / 2, w, h};
+    DrawRectangle(0, 0, viewWidth(), SCREEN_H, Fade(BLACK, 0.5f));
+    DrawRectangleRounded(r, 0.05f, 8, {24, 30, 60, 245});
+    DrawRectangleRoundedLinesEx(r, 0.05f, 8, 2, {180, 190, 230, 255});
+    drawTextCentered("CONTROLS", static_cast<int>(r.x + w / 2), static_cast<int>(r.y + 14), 24, {255, 220, 120, 255});
+    for (int i = 0; i < n; ++i) {
+        int y = static_cast<int>(r.y + 52 + i * 26);
+        DrawText(rows[i][0], static_cast<int>(r.x + 24), y, 18, {255, 220, 120, 255});
+        DrawText(rows[i][1], static_cast<int>(r.x + 230), y, 18, kText);
+    }
 }

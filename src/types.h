@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 enum class Team { Player, Enemy };
 enum class MoveType { Infantry, Armored, Cavalry, Flier };
@@ -8,6 +9,12 @@ enum class AIMode {
     Charge,   // always advances toward the nearest foe
     InRange,  // attacks anything it can reach this turn, otherwise waits
     Hold,     // never moves; attacks only from where it stands
+    Raider,   // heads for the nearest unvisited village to raze it; charges once none are left
+};
+
+// One line of dialogue. The speaker's portrait is looked up by name among the units on the map.
+struct Line {
+    std::string speaker, text;
 };
 
 inline unsigned bit(MoveType m) { return 1u << static_cast<unsigned>(m); }
@@ -43,6 +50,8 @@ struct Unit {
     bool done = false, alive = true;
     bool isLord = false, isBoss = false;
     AIMode ai = AIMode::Charge;
+    std::vector<Line> recruitTalk;  // non-empty: Rowan can Talk to this enemy to win them over
+    std::vector<Line> bossTalk;     // said the first time someone crosses blades with this unit
     int carrying = -1, carriedBy = -1;  // rescue: index of the ally this unit carries / is carried by
     float drawX = 0, drawY = 0;  // render position in tiles (differs from x/y while walking)
 };

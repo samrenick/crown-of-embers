@@ -1,6 +1,6 @@
 # cell width, height, anchor x, feet y (px within a cell)
 cell 136 115 66 113
-idle 1
+idle 4 @1,2,3,2
 walk 3
 attack 2 1
 dodge 1

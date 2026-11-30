@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "combat.h"
 #include "level.h"
+#include <functional>
 #include <map>
 #include <random>
 #include <string>
@@ -33,9 +34,9 @@ public:
     void hidePanel() { panelHidden = true; }
 
 private:
-    enum class State { Banner, PlayerIdle, Selected, Moving, Menu, Target, Combat, LevelUp, AITurn, Victory, Defeat };
+    enum class State { Banner, PlayerIdle, Selected, Moving, Menu, Target, Combat, LevelUp, AITurn, Victory, Defeat, Dialogue };
     enum class MenuKind { Action, Map };
-    enum class ActionKind { Attack, Heal, Drop, Rescue };
+    enum class ActionKind { Attack, Heal, Drop, Rescue, Talk };
 
     struct Reach {
         std::vector<int> cost, prev;  // cost -1 = unreachable
@@ -48,6 +49,10 @@ private:
         bool toggleScenes = false;  // turn battle scenes on/off
         bool togglePanel = false;   // show/hide the side panel
         bool mute = false;
+        int pick = -1;              // number key 1-9: choose that menu item directly
+        bool endTurn = false;       // P: end the player phase (opens the map menu first if anyone can still act)
+        bool lord = false;          // L / Home: jump the cursor to Rowan
+        bool help = false;          // H / F1: show or hide the controls overlay
         bool mouseMoved = false;
         int mx = -1, my = -1;  // hovered map tile
         Vector2 mouse{};
@@ -104,6 +109,12 @@ private:
     void runAI(int ui);
     void addPopup(int x, int y, std::string text, Color c);
     void showLevelUp();
+    // Shows `lines` one at a time (Z to advance), then runs `then`.
+    void say(std::vector<Line> lines, std::function<void()> then);
+    void recruit(int lord, int target);
+    void visit(int ui);
+    Village* villageAt(int x, int y);
+    void addShake(float amount) { shake = std::max(shake, amount); }
 
     // per-state input handling
     Input readInput();
@@ -130,6 +141,8 @@ private:
     void drawForecast(int x, int y) const;
     void drawBottomBar() const;
     void drawLevelUp() const;
+    void drawHelp() const;
+    void drawDialogue() const;
     void drawCenterBanner(const char* text, Color c, const char* sub) const;
 
     struct Anim {
@@ -145,6 +158,7 @@ private:
         // Cell layout within tex, in texture pixels. A static sprite is one cell covering the whole texture.
         int cellW = 0, cellH = 0, anchorX = 0, feetY = 0;
         std::map<std::string, Anim> anims;  // idle, walk, attack, hurt, dodge, death (any may be missing)
+        std::string png;  // source image, so recolored variants can be built from it
     };
     struct AnimPick {
         const char* name;
@@ -153,6 +167,13 @@ private:
     AnimPick pickAnim(int ui) const;
     bool facingLeft(int ui) const;
     std::map<std::string, Sprite> sprites;  // keyed by className; classes without one draw as tokens
+
+    // Battle-scene backdrops: parallax layers back to front, from assets/backgrounds/<name>/1.png, 2.png, ...
+    std::map<std::string, std::vector<Texture2D>> backdrops;
+    const std::vector<Texture2D>* backdropFor() const;  // nullptr: draw the plain sky and hills
+    Texture2D fireball{};  // Fire/Elfire projectile: a strip of square-ish frames, flying right
+    int fireballFrames = 0;
+    void loadArt();
 
     Map map;
     std::vector<Unit> units;
@@ -173,6 +194,15 @@ private:
     std::vector<char> moveMask, attackMask;
     std::vector<int> path;
     bool showDanger = false;
+    bool showHelp = false;
+    std::vector<Village> villages;  // this chapter's villages; visited or razed ones are removed
+
+    std::vector<Line> dialogue;
+    size_t dialogueIndex = 0;
+    float dialogueT = 0;  // seconds the current line has been showing (text types out)
+    std::function<void()> afterDialogue;
+
+    float shake = 0;  // screen shake strength, decays to zero
 
     std::vector<int> movePath;
     float moveT = 0;

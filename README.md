@@ -34,7 +34,12 @@ Debug flags:
 | Z / Enter / Space / left click | A (right face button) | Select, confirm |
 | X / Backspace / Esc / right click | B (bottom face button) | Cancel, undo move |
 | R | X (top face button) | Toggle enemy danger zone |
+| Shift + arrows | | Move cursor 4 tiles |
+| 1 - 9 | | Pick that menu item directly |
 | Q / E | L / R shoulder | Previous / next unit that hasn't acted |
+| L / Home | | Jump the cursor to Rowan |
+| P | | End turn (opens the menu if units can still act, so P P ends it) |
+| H / F1 / ? | | Show / hide the controls overlay |
 | F / F11 | Select | Toggle fullscreen |
 | T | Y (left face button) | Toggle battle scenes |
 | M | | Mute / unmute sound |
@@ -50,6 +55,14 @@ While moving a unit, pick an enemy in range to walk to the best tile and attack 
 1. **The Border Fields**: open country with a walled keep. Defeat Vargus on the throne.
 2. **The Ashen City**: an abandoned city cut by a canal. Streets are fast, rubble slows you down but gives cover, and Corvin holds the throne of a ruined cathedral.
 3. **Ember Peak**: roads wind around a mountain whose snowy peaks only fliers can cross. Knights guard the gates of the hill keep where the brigand chief Skarde waits, and enemy pegasus knights swoop straight over the summit.
+4. **The Drowned Ford**: a river with two bridges and a wooded ford in the middle. Enemy cavaliers ride across to meet you, and the knight-captain Ysolde (a Paladin) holds a palisaded camp on the far bank. Rowan's Rapier is effective against her.
+5. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
+
+Each chapter opens with a short scene, and bosses have something to say the first time you cross blades with them (Z advances, X skips).
+
+**Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
+
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4) and Sera (chapter 5) can join this way, and they stay with the army.
 
 Your whole army carries over between chapters with their levels and EXP, and anyone who fell in battle returns for the next one. Losing restarts the current chapter.
 
@@ -57,6 +70,10 @@ Your whole army carries over between chapters with their levels and EXP, and any
 
 - **Movement:** Dijkstra over per-terrain costs that vary by movement type (infantry, armored, cavalry, flier). Units can pass through allies but not enemies.
 - **Combat:** GBA-style formulas, including the weapon triangle (+15 hit, +1 damage), doubling when attack speed is 4+ higher, crits at 3x damage, and terrain defense and avoid. Hit rolls average two random numbers (the "true hit" system).
+- **Filling in sprite animations:** atlases that lack a row get procedural motion on an existing frame: one-frame idles breathe, missing hurt rows recoil with a red flash, missing dodges lean and hop back, and missing deaths topple over and grey out.
+- **Feel:** screen shake on crits and kills; hold Z during the enemy phase to speed it up 3x.
+- **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapter 1), mountains on mountains or peaks (and in chapters 3 and 4). The city and castle chapters keep the plain sky for now. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
+- **Sprite variants:** some classes (Sorcerer, Paladin, Dark Flier) reuse another class's animation atlas with a palette swap built at load time (`recolorImage` in `src/game.cpp`).
 - **Effective weapons:** bows deal triple might against fliers; the Rapier deals triple might against armored and cavalry units.
 - **Rescue:** after moving, choose **Rescue** from the action menu to pick up an adjacent ally. The carrier fights at half Skill and Speed, and the carried unit can't be targeted. Use **Drop** from the action menu to set them down on an adjacent tile. If the carrier falls, the carried unit is dropped where it stood.
 - **Healing:** staff healing (healers can target themselves), plus forts and the throne restore HP at the start of each phase.

@@ -1,5 +1,8 @@
 # cell width, height, anchor x, feet y (px within a cell)
-cell 88 126 39 124
+cell 117 126 59 124
 idle 4
 walk 4
 attack 5
+hurt 3
+dodge 3
+death 4
