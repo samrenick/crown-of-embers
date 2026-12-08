@@ -12,6 +12,12 @@ struct Village {
     std::string villager;   // what the villager says on opening the gates
 };
 
+// An enemy that enters the map at the start of the given turn's enemy phase (it acts from the next one).
+struct Reinforcement {
+    int turn;
+    Unit unit;
+};
+
 struct Level {
     Map map;
     std::vector<Unit> units;                 // everyone but the player's army
@@ -19,9 +25,12 @@ struct Level {
     std::string name, objective;
     std::vector<Village> villages;
     std::vector<Line> intro;  // story shown before the first player phase
+    std::vector<Reinforcement> reinforcements;
+    int surviveTurns = 0;  // > 0: also won by holding out through this many turns
+    bool rout = false;     // won only by defeating every enemy, reinforcements included
 };
 
-constexpr int kChapterCount = 5;
+constexpr int kChapterCount = 8;
 
 std::vector<Unit> startingRoster();  // the player's army at the start of the campaign
 Level makeLevel(int chapter);

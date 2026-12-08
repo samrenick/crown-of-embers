@@ -70,6 +70,7 @@ private:
     void newCampaign(int startChapter);
     void startChapter();  // (re)starts the current chapter with the army in `roster`
     void advanceChapter();
+    void spawnReinforcements();  // enemies due this turn enter the map
     void loadSprites();
 
     // queries
@@ -102,6 +103,7 @@ private:
     void startHeal(int h, int t);
     void rescue(int carrier, int ally);
     void drop(int carrier, int tile);
+    void beginStrike();  // sets up strikes[strikeIndex]: decides whether it opens with a cut-in
     void applyStrike(const Strike& s);
     void endCombat();
     int expFor(const Unit& u, const Unit& foe, bool landedHit, bool killed) const;
@@ -144,6 +146,9 @@ private:
     void drawHelp() const;
     void drawDialogue() const;
     void drawCenterBanner(const char* text, Color c, const char* sub) const;
+    void drawPhaseBanner() const;  // PLAYER / ENEMY PHASE: a slanted band that slashes across the map
+    // Special-attack cut-in over the battle scene: a close-up of the striker and their battle cry.
+    void drawCutIn(float ct, int striker, bool fromRight) const;
 
     struct Anim {
         int row, frames;
@@ -196,6 +201,9 @@ private:
     bool showDanger = false;
     bool showHelp = false;
     std::vector<Village> villages;  // this chapter's villages; visited or razed ones are removed
+    std::vector<Reinforcement> reinforcements;  // enemies still to arrive this chapter
+    int surviveTurns = 0;  // > 0: the chapter is also won by lasting this many turns
+    bool rout = false;     // the boss alone isn't enough: every enemy must fall
 
     std::vector<Line> dialogue;
     size_t dialogueIndex = 0;
@@ -230,6 +238,8 @@ private:
     float combatTimer = 0;
     bool strikeApplied = false;
     bool landed[2] = {false, false};
+    bool cutIn = false;         // the current strike opens with a cut-in (crits, and killing blows on or by a boss)
+    bool cutInSounded = false;
 
     std::vector<LevelUpInfo> levelUps;
     float levelTimer = 0;

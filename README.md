@@ -56,13 +56,18 @@ While moving a unit, pick an enemy in range to walk to the best tile and attack 
 2. **The Ashen City**: an abandoned city cut by a canal. Streets are fast, rubble slows you down but gives cover, and Corvin holds the throne of a ruined cathedral.
 3. **Ember Peak**: roads wind around a mountain whose snowy peaks only fliers can cross. Knights guard the gates of the hill keep where the brigand chief Skarde waits, and enemy pegasus knights swoop straight over the summit.
 4. **The Drowned Ford**: a river with two bridges and a wooded ford in the middle. Enemy cavaliers ride across to meet you, and the knight-captain Ysolde (a Paladin) holds a palisaded camp on the far bank. Rowan's Rapier is effective against her.
-5. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
+5. **The Burning Granary**: Malrec's men pour into the farm town of Millbrook from the north and east while its people flee south. **Survive 8 turns** at the crossroads fort, or break through to the General Brannoc at the north gate to end it early. Reinforcements arrive every turn (marked with a red "!"), and raiders go for the three villages.
+6. **Hollowmere**: a drowned fen of reed islands and plank roads, where fliers rule. The witch Morwen holds a fort in the northeast with Shamans whose Flux tomes ignore armor. Her apprentice Orin can be talked over.
+7. **The Outer Walls**: a moat with three bridges, three gates held by bronze Wardens, and Snipers (Longbow, range 2-3) on the towers. **Rout the enemy**: every last soldier must fall, including the garrison that sallies out mid-battle.
+8. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
+
+New enemy classes (Berserker, Warden, Sniper, Shaman) are palette swaps built in code from existing sprite art (see `loadSprites` in `src/game.cpp`), so they share the base classes' animations.
 
 Each chapter opens with a short scene, and bosses have something to say the first time you cross blades with them (Z advances, X skips).
 
 **Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
 
-**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4) and Sera (chapter 5) can join this way, and they stay with the army.
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army.
 
 Your whole army carries over between chapters with their levels and EXP, and anyone who fell in battle returns for the next one. Losing restarts the current chapter.
 
@@ -72,7 +77,8 @@ Your whole army carries over between chapters with their levels and EXP, and any
 - **Combat:** GBA-style formulas, including the weapon triangle (+15 hit, +1 damage), doubling when attack speed is 4+ higher, crits at 3x damage, and terrain defense and avoid. Hit rolls average two random numbers (the "true hit" system).
 - **Filling in sprite animations:** atlases that lack a row get procedural motion on an existing frame: one-frame idles breathe, missing hurt rows recoil with a red flash, missing dodges lean and hop back, and missing deaths topple over and grey out.
 - **Feel:** screen shake on crits and kills; hold Z during the enemy phase to speed it up 3x.
-- **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapter 1), mountains on mountains or peaks (and in chapters 3 and 4). The city and castle chapters keep the plain sky for now. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
+- **Anime flair:** critical hits, and killing blows dealt to or by a boss, open with a cut-in: a slanted band in the striker's team colours, a close-up of them with speed lines, and their battle cry. The blow then lands on an impact frame (a split second of white with black silhouettes and manga focus lines). Melee dashes leave speed lines, phase banners slash across the map, level ups get a turning sunburst with stat gains that pop in one by one, and story scenes have drifting cherry petals, name ribbons, and portraits that hop on a shout or sweat when uneasy.
+- **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapters 1, 5 and 6), mountains on mountains or peaks (and in chapters 3 and 4). The city, wall and castle chapters keep the plain sky for now. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
 - **Sprite variants:** some classes (Sorcerer, Paladin, Dark Flier) reuse another class's animation atlas with a palette swap built at load time (`recolorImage` in `src/game.cpp`).
 - **Effective weapons:** bows deal triple might against fliers; the Rapier deals triple might against armored and cavalry units.
 - **Rescue:** after moving, choose **Rescue** from the action menu to pick up an adjacent ally. The carrier fights at half Skill and Speed, and the carried unit can't be targeted. Use **Drop** from the action menu to set them down on an adjacent tile. If the carrier falls, the carried unit is dropped where it stood.
@@ -82,7 +88,7 @@ Your whole army carries over between chapters with their levels and EXP, and any
 
 ## Music and sound
 
-The map theme, "Embers of War", comes in two arrangements of the same score that play in sync: a calm one (harp, strings, solo winds) while you move around the map, and a battle one (driving strings, brass, war drums) that swells in whenever combat starts and settles back afterwards. There's also a victory fanfare, a defeat lament, phase stingers, and effects for hits, arrows, fire, misses, crits, deaths, heals and level ups.
+The map theme, "Embers of War", comes in two arrangements of the same score that play in sync: a calm one (harp, strings, solo winds) while you move around the map, and a battle one (driving strings, brass, war drums) that swells in whenever combat starts and settles back afterwards. There's also a victory fanfare, a defeat lament, phase stingers, and effects for hits, arrows, fire, misses, crits, deaths, heals, level ups and the cut-in "shing".
 
 Everything in `assets/audio/` is generated by `tools/compose.py`: the orchestral pieces are written there as MIDI and rendered with FluidSynth, and the short effects are synthesized directly. To change them, install FluidSynth (`brew install fluid-synth`), get a General MIDI soundfont such as [MuseScore_General.sf3](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/), and run `make audio SOUNDFONT=path/to/MuseScore_General.sf3`.
 

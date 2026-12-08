@@ -18,6 +18,10 @@ const Weapon kIronBow    {"Iron Bow",     WT::Bow,   6,  85, 0,  5,  2, 2, bit(M
 const Weapon kFire       {"Fire",         WT::Tome,  5,  90, 0,  4,  1, 2};
 const Weapon kElfire     {"Elfire",       WT::Tome,  8,  85, 0,  6,  1, 2};
 const Weapon kTwinDaggers{"Twin Daggers", WT::Sword, 4,  95, 15, 2,  1, 1};
+const Weapon kSilverLance{"Silver Lance", WT::Lance, 13, 75, 0,  10, 1, 1};
+const Weapon kKillerAxe  {"Killer Axe",   WT::Axe,   10, 65, 30, 11, 1, 1};
+const Weapon kLongbow    {"Longbow",      WT::Bow,   5,  70, 0,  9,  2, 3, bit(MT::Flier)};
+const Weapon kFlux       {"Flux",         WT::Tome,  7,  80, 0,  8,  1, 2};
 const Weapon kHeal       {"Heal",         WT::Staff, 0,  0,  0,  2,  1, 1};
 
 Unit make(const char* name, const char* cls, Team team, MT mt, int level, int mov,
@@ -311,7 +315,7 @@ Level drownedFord() {
     u.push_back(make("Thief", "Thief", E, MT::Infantry, 4, 6, {19, 5, 0, 9, 11, 3, 3, 1},
                      none, kIronSword, 3, 7, AIMode::Raider));
     lv.villages = {
-        {0, 10, "Dracoshield", 6, 2, "A scale from the river wyrm, my grandmother said. It turns aside blades."},
+        {0, 3, "Dracoshield", 6, 2, "A scale from the river wyrm, my grandmother said. It turns aside blades."},
         {14, 1, "Smith's Forge", -1, 3, "A flier, landing in my yard! Here, let me sharpen that for the fight ahead."},
     };
     lv.intro = {
@@ -323,11 +327,261 @@ Level drownedFord() {
     return lv;
 }
 
+// Millbrook, the March's granary town, with a crossroads fort at its heart. Malrec's men pour in from
+// the north and east to burn it while the townsfolk flee south. Hold out for eight turns, or break
+// through to Brannoc at the north gate and end it early.
+Level burningGranary() {
+    Level lv;
+    lv.name = "Chapter 5: The Burning Granary";
+    lv.map = Map::fromStrings({
+        "ff....F.=....fff",
+        "f..##...=...##.f",
+        "...#V...=...V#..",
+        "..f.....=..f....",
+        "....##..=..##...",
+        "========F=======",
+        "....##..=..##...",
+        "..f.....=.....f.",
+        "...#V...=...#...",
+        "ff.##..F=F..##ff",
+        "f.......=......f",
+    });
+    lv.objective = "Survive 8 turns";
+    lv.surviveTurns = 8;
+    lv.starts = {{8, 5}, {7, 5}, {9, 5}, {8, 6}, {7, 6}, {9, 6}, {8, 4}, {7, 4}};
+
+    const Team E = Team::Enemy;
+    const Stats none{};
+    auto& u = lv.units;
+    //                                                     HP Str Mag Skl Spd Lck Def Res
+    u.push_back(make("Brannoc", "General", E, MT::Armored, 13, 4, {38, 13, 0, 8, 4, 3, 15, 4},
+                     none, kSilverLance, 6, 0, AIMode::Hold));
+    u.back().isBoss = true;
+    u.push_back(make("Warden", "Warden", E, MT::Armored, 7, 4, {29, 10, 0, 6, 3, 1, 13, 2},
+                     none, kSteelLance, 7, 1, AIMode::Hold));
+    u.push_back(make("Sniper", "Sniper", E, MT::Infantry, 7, 5, {23, 8, 0, 10, 8, 2, 4, 2},
+                     none, kLongbow, 5, 0, AIMode::InRange));
+    u.push_back(make("Berserker", "Berserker", E, MT::Infantry, 7, 5, {30, 11, 0, 6, 8, 0, 5, 0},
+                     none, kKillerAxe, 8, 2));
+    u.push_back(make("Soldier", "Soldier", E, MT::Infantry, 6, 5, {24, 8, 0, 6, 6, 1, 7, 1},
+                     none, kIronLance, 10, 3, AIMode::InRange));
+    u.push_back(make("Soldier", "Soldier", E, MT::Infantry, 6, 5, {24, 8, 0, 6, 6, 1, 7, 1},
+                     none, kIronLance, 14, 4, AIMode::InRange));
+    u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 6, 5, {27, 10, 0, 5, 6, 0, 4, 0},
+                     none, kIronAxe, 2, 1, AIMode::Raider));
+    u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 6, 5, {27, 10, 0, 5, 6, 0, 4, 0},
+                     none, kIronAxe, 14, 1, AIMode::Raider));
+    u.push_back(make("Mage", "Mage", E, MT::Infantry, 6, 5, {21, 0, 8, 7, 7, 1, 3, 7},
+                     none, kFire, 11, 1, AIMode::InRange));
+    u.push_back(make("Cavalier", "Cavalier", E, MT::Cavalry, 6, 7, {26, 9, 0, 7, 7, 1, 7, 1},
+                     none, kIronLance, 15, 7));
+
+    // Waves: north road, the east road, raiders from the west, then fliers.
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(2, make("Berserker", "Berserker", E, MT::Infantry, 7, 5, {30, 11, 0, 6, 8, 0, 5, 0},
+                 none, kKillerAxe, 8, 0));
+    wave(2, make("Soldier", "Soldier", E, MT::Infantry, 6, 5, {24, 8, 0, 6, 6, 1, 7, 1},
+                 none, kIronLance, 12, 0));
+    wave(3, make("Cavalier", "Cavalier", E, MT::Cavalry, 6, 7, {26, 9, 0, 7, 7, 1, 7, 1},
+                 none, kIronLance, 15, 5));
+    wave(3, make("Cavalier", "Cavalier", E, MT::Cavalry, 6, 7, {26, 9, 0, 7, 7, 1, 7, 1},
+                 none, kJavelin, 15, 6));
+    wave(4, make("Brigand", "Brigand", E, MT::Infantry, 6, 5, {27, 10, 0, 5, 6, 0, 4, 0},
+                 none, kHandAxe, 0, 5, AIMode::Raider));
+    wave(4, make("Thief", "Thief", E, MT::Infantry, 6, 6, {21, 6, 0, 10, 12, 3, 3, 1},
+                 none, kIronSword, 0, 3, AIMode::Raider));
+    wave(5, make("Pegasus Knight", "Pegasus Knight", E, MT::Flier, 6, 7, {22, 8, 0, 9, 12, 3, 5, 8},
+                 none, kIronLance, 15, 0));
+    wave(5, make("Pegasus Knight", "Pegasus Knight", E, MT::Flier, 6, 7, {22, 8, 0, 9, 12, 3, 5, 8},
+                 none, kJavelin, 14, 0));
+    wave(6, make("Berserker", "Berserker", E, MT::Infantry, 7, 5, {30, 11, 0, 6, 8, 0, 5, 0},
+                 none, kKillerAxe, 8, 0));
+    wave(6, make("Sniper", "Sniper", E, MT::Infantry, 7, 5, {23, 8, 0, 10, 8, 2, 4, 2},
+                 none, kLongbow, 3, 0));
+    wave(7, make("Cavalier", "Cavalier", E, MT::Cavalry, 7, 7, {27, 10, 0, 7, 8, 1, 7, 1},
+                 none, kSteelLance, 15, 5));
+    wave(7, make("Mercenary", "Mercenary", E, MT::Infantry, 7, 5, {26, 9, 0, 10, 10, 2, 5, 1},
+                 none, kSteelSword, 0, 5));
+    lv.villages = {
+        {4, 2, "Goddess Icon", 5, 3, "My husband's icon. He'd want it to watch over someone brave. Go, quickly!"},
+        {12, 2, "Talisman", 7, 3, "This charm kept the fever from our house. Perhaps it will keep Malrec's fire from yours."},
+        {4, 8, "Smith's Forge", -1, 3, "The granary's gone, but my forge still burns. Give me a moment with that."},
+    };
+    lv.intro = {
+        {"", "Word of the Drowned Ford reaches Malrec. His answer is fire: Brannoc marches on Millbrook, the granary of the March."},
+        {"Mira", "Brannoc. He trained half the knights in the March. He'll burn every barn and call it strategy."},
+        {"Rowan", "The townsfolk need time to get clear. We hold the crossroads until they're through the south gate."},
+        {"Garrick", "Eight turns, my lord. Give me a fort and I'll give you eight turns."},
+        {"Sable", "Or we cut the head off. Brannoc sits by the north gate. It's a short walk... for the brave."},
+    };
+    u[0].bossTalk = {
+        {"Brannoc", "The bandit lord himself, come to save the wheat. The king will pay me in gold for your head."},
+        {"Rowan", "You burned a town of farmers. There's no reward waiting for you."},
+    };
+    return lv;
+}
+
+// A drowned fen of reed islands and plank roads. Fliers rule here; everyone else wades through
+// forest and follows the boardwalks to the witch Morwen's fort in the northeast.
+Level hollowmere() {
+    Level lv;
+    lv.name = "Chapter 6: Hollowmere";
+    lv.map = Map::fromStrings({
+        "~~ff~~~~~~f..F..",
+        "~fff~~~~~ff.....",
+        "~f...~~~~f..ff~~",
+        "~~.f.====...f~~~",
+        "f.~~.~~~~~~=.~~~",
+        "..~~f.F.f~~=.f~~",
+        ".f.~~f..f~~====.",
+        "...~~~.ff~~~~f..",
+        "..f.=====~~.V...",
+        ".F..f.~~~~~f..f.",
+        "....~~~~~~~~f...",
+    });
+    lv.objective = "Defeat the boss";
+    lv.starts = {{1, 9}, {2, 9}, {0, 10}, {1, 10}, {2, 10}, {3, 10}, {0, 8}, {1, 8}};
+
+    const Team E = Team::Enemy;
+    const Stats none{};
+    auto& u = lv.units;
+    //                                                     HP Str Mag Skl Spd Lck Def Res
+    u.push_back(make("Morwen", "Shaman", E, MT::Infantry, 14, 5, {34, 0, 14, 10, 9, 4, 6, 12},
+                     none, kFlux, 13, 0, AIMode::Hold));
+    u.back().isBoss = true;
+    u.push_back(make("Warden", "Warden", E, MT::Armored, 8, 4, {30, 11, 0, 6, 3, 1, 13, 2},
+                     none, kSteelLance, 12, 0, AIMode::Hold));
+    u.push_back(make("Sniper", "Sniper", E, MT::Infantry, 8, 5, {24, 9, 0, 11, 9, 2, 4, 2},
+                     none, kLongbow, 12, 1, AIMode::InRange));
+    u.push_back(make("Shaman", "Shaman", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 7, 1, 3, 8},
+                     none, kFlux, 10, 2, AIMode::InRange));
+    u.push_back(make("Shaman", "Shaman", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 7, 1, 3, 8},
+                     none, kFlux, 9, 3, AIMode::InRange));
+    u.push_back(make("Orin", "Shaman", E, MT::Infantry, 6, 5, {21, 0, 8, 7, 8, 5, 3, 8},
+                     {60, 5, 55, 45, 45, 40, 15, 45}, kFlux, 6, 5, AIMode::InRange));
+    u.back().recruitTalk = {
+        {"Orin", "Stay back! Morwen will feel it if I let you pass. She feels everything in this fen."},
+        {"Rowan", "She's Malrec's witch, not yours. You don't have to serve either of them."},
+        {"Orin", "...She took me in when the March forgot me. But she's never once asked what I wanted."},
+        {"Orin", "Fine. I'll show you the dry paths. Don't make me regret it."},
+    };
+    u.push_back(make("Dark Flier", "Dark Flier", E, MT::Flier, 7, 7, {23, 8, 0, 9, 12, 3, 5, 8},
+                     none, kIronLance, 8, 4));
+    u.push_back(make("Dark Flier", "Dark Flier", E, MT::Flier, 7, 7, {23, 8, 0, 9, 12, 3, 5, 8},
+                     none, kJavelin, 4, 7));
+    u.push_back(make("Berserker", "Berserker", E, MT::Infantry, 7, 5, {31, 11, 0, 6, 8, 0, 5, 0},
+                     none, kKillerAxe, 8, 6, AIMode::InRange));
+    u.push_back(make("Mercenary", "Mercenary", E, MT::Infantry, 7, 5, {26, 9, 0, 10, 10, 2, 5, 1},
+                     none, kSteelSword, 11, 5, AIMode::InRange));
+    u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 7, 5, {28, 10, 0, 5, 7, 0, 5, 0},
+                     none, kSteelAxe, 2, 2));
+    u.push_back(make("Thief", "Thief", E, MT::Infantry, 6, 6, {21, 6, 0, 10, 12, 3, 3, 1},
+                     none, kIronSword, 15, 10, AIMode::Raider));
+
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, make("Dark Flier", "Dark Flier", E, MT::Flier, 7, 7, {23, 8, 0, 9, 12, 3, 5, 8},
+                 none, kIronLance, 15, 10));
+    wave(5, make("Dark Flier", "Dark Flier", E, MT::Flier, 7, 7, {23, 8, 0, 9, 12, 3, 5, 8},
+                 none, kJavelin, 0, 0));
+    wave(5, make("Shaman", "Shaman", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 7, 1, 3, 8},
+                 none, kFlux, 15, 0, AIMode::InRange));
+    lv.villages = {
+        {12, 8, "Spirit Dust", 2, 2, "The witch's lights never come this far. Take this dust; it glows when magic is near."},
+    };
+    lv.intro = {
+        {"", "The castle road runs through Hollowmere, a drowned fen where Morwen, Malrec's witch, raises lights to drown travelers."},
+        {"Pell", "The water's no trouble from the sky. The rest of you, stick to the boardwalks and the reeds."},
+        {"Elsa", "That's dark magic in the air. Flux. It cuts through armor like it isn't there. Keep Garrick back."},
+        {"Nia", "There's a boy among the shamans by the old fort. He looks more frightened than we are."},
+        {"Rowan", "Then I'll talk to him before anyone draws steel."},
+    };
+    u[0].bossTalk = {
+        {"Morwen", "Every soul that drowns here feeds the ember crown, little lord. Yours will burn very bright."},
+    };
+    return lv;
+}
+
+// The castle's outer wall. A moat with three bridges, three gates held by wardens, and snipers
+// on the towers behind them. Malrec's garrison captain Dorne means to bleed you on the stones.
+Level outerWalls() {
+    Level lv;
+    lv.name = "Chapter 7: The Outer Walls";
+    lv.map = Map::fromStrings({
+        "#..F....F....F.#",
+        "#..............#",
+        "#.F..r....r..F.#",
+        "###.####.####.##",
+        "..r.....=.....r.",
+        "......f.=.f.....",
+        ".f..r...=...r.f.",
+        "~~~=~~~~=~~~~=~~",
+        "...=....=....=..",
+        ".f..f..F=F..f.f.",
+        "........=.......",
+    });
+    lv.objective = "Rout the enemy";
+    lv.rout = true;
+    lv.starts = {{8, 10}, {7, 10}, {9, 10}, {7, 9}, {9, 9}, {6, 10}, {10, 10}, {8, 9}};
+
+    const Team E = Team::Enemy;
+    const Stats none{};
+    auto& u = lv.units;
+    //                                                     HP Str Mag Skl Spd Lck Def Res
+    u.push_back(make("Dorne", "General", E, MT::Armored, 12, 4, {36, 12, 0, 8, 4, 3, 14, 4},
+                     none, kSilverLance, 8, 3, AIMode::Hold));
+    u.back().bossTalk = {
+        {"Dorne", "Thirty years I've held this gate. A boy with a needle won't be what breaks it."},
+        {"Rowan", "It isn't the needle, Dorne. It's everyone standing behind me."},
+    };
+    u.push_back(make("Warden", "Warden", E, MT::Armored, 8, 4, {30, 11, 0, 6, 3, 1, 13, 2},
+                     none, kSteelLance, 3, 3, AIMode::Hold));
+    u.push_back(make("Warden", "Warden", E, MT::Armored, 8, 4, {30, 11, 0, 6, 3, 1, 13, 2},
+                     none, kSteelLance, 13, 3, AIMode::Hold));
+    u.push_back(make("Sniper", "Sniper", E, MT::Infantry, 8, 5, {24, 9, 0, 11, 9, 2, 4, 2},
+                     none, kLongbow, 2, 2, AIMode::Hold));
+    u.push_back(make("Sniper", "Sniper", E, MT::Infantry, 8, 5, {24, 9, 0, 11, 9, 2, 4, 2},
+                     none, kLongbow, 13, 2, AIMode::Hold));
+    u.push_back(make("Shaman", "Shaman", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 7, 1, 3, 8},
+                     none, kFlux, 6, 1, AIMode::InRange));
+    u.push_back(make("Mage", "Mage", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 8, 1, 3, 8},
+                     none, kElfire, 10, 1, AIMode::InRange));
+    u.push_back(make("Berserker", "Berserker", E, MT::Infantry, 8, 5, {32, 12, 0, 7, 9, 0, 5, 0},
+                     none, kKillerAxe, 4, 6));
+    u.push_back(make("Berserker", "Berserker", E, MT::Infantry, 8, 5, {32, 12, 0, 7, 9, 0, 5, 0},
+                     none, kKillerAxe, 12, 6));
+    u.push_back(make("Soldier", "Soldier", E, MT::Infantry, 7, 5, {25, 9, 0, 7, 6, 1, 8, 1},
+                     none, kSteelLance, 6, 5, AIMode::InRange));
+    u.push_back(make("Soldier", "Soldier", E, MT::Infantry, 7, 5, {25, 9, 0, 7, 6, 1, 8, 1},
+                     none, kSteelLance, 10, 5, AIMode::InRange));
+    u.push_back(make("Cavalier", "Cavalier", E, MT::Cavalry, 7, 7, {27, 10, 0, 7, 8, 1, 7, 1},
+                     none, kJavelin, 1, 4));
+    u.push_back(make("Cavalier", "Cavalier", E, MT::Cavalry, 7, 7, {27, 10, 0, 7, 8, 1, 7, 1},
+                     none, kJavelin, 14, 4));
+
+    // The garrison sallies out through the gates, then the castle's fliers join in.
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, make("Berserker", "Berserker", E, MT::Infantry, 8, 5, {32, 12, 0, 7, 9, 0, 5, 0},
+                 none, kKillerAxe, 3, 1));
+    wave(3, make("Mercenary", "Mercenary", E, MT::Infantry, 8, 5, {27, 10, 0, 11, 10, 2, 6, 1},
+                 none, kSteelSword, 13, 1));
+    wave(5, make("Dark Flier", "Dark Flier", E, MT::Flier, 8, 7, {24, 9, 0, 10, 13, 3, 6, 8},
+                 none, kJavelin, 1, 0));
+    wave(5, make("Dark Flier", "Dark Flier", E, MT::Flier, 8, 7, {24, 9, 0, 10, 13, 3, 6, 8},
+                 none, kIronLance, 14, 0));
+    lv.intro = {
+        {"", "Past the fen, Malrec's castle rises behind a moat and a ring of towers. Captain Dorne has never lost the wall."},
+        {"Tobin", "Snipers on both towers. Longbows: they'll reach us from three tiles off. Pell, keep clear of them."},
+        {"Garrick", "Wardens in every gate. Heavy plate. Rowan's rapier or Elsa's fire, or we're here all week."},
+        {"Rowan", "Nobody gets behind us this time. We clear the whole wall, every last soldier, then we take the castle."},
+    };
+    return lv;
+}
+
 // The usurper's castle. A courtyard leads through three gates into a pillared hall, and a single
 // door opens onto the throne room, where the sorcerer-king Malrec waits behind two generals.
 Level emberThrone() {
     Level lv;
-    lv.name = "Chapter 5: The Ember Throne";
+    lv.name = "Chapter 8: The Ember Throne";
     lv.map = Map::fromStrings({
         "#..F#..T..#F...#",
         "#...#.....#....#",
@@ -385,7 +639,7 @@ Level emberThrone() {
     u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 6, 5, {27, 10, 0, 5, 6, 0, 4, 0},
                      none, kSteelAxe, 14, 8));
     lv.intro = {
-        {"", "The Ember Throne. Malrec's castle stands above the ruins of the March, and the last of his guard waits inside."},
+        {"", "The outer walls are breached. Malrec's castle stands open above the ruins of the March, and the last of his guard waits inside."},
         {"Rowan", "Everyone who fell to get us here, this is for them. Forward!"},
     };
     u[0].bossTalk = {
@@ -402,7 +656,10 @@ Level makeLevel(int chapter) {
         case 1: return ashenCity();
         case 2: return emberPeak();
         case 3: return drownedFord();
-        case 4: return emberThrone();
+        case 4: return burningGranary();
+        case 5: return hollowmere();
+        case 6: return outerWalls();
+        case 7: return emberThrone();
         default: return borderFields();
     }
 }

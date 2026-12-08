@@ -14,11 +14,12 @@ constexpr float kBattleFadeOut = 2.0f;  // seconds to settle back to the calm ar
 const char* const kSfxFiles[] = {
     "cursor.wav", "select.wav", "cancel.wav", "hit.wav", "arrow.wav", "fire.wav", "miss.wav",
     "crit.qoa", "death.wav", "heal.qoa", "levelup.qoa", "drop.wav", "phase_player.qoa", "phase_enemy.qoa",
+    "cutin.wav",
 };
 static_assert(sizeof(kSfxFiles) / sizeof(kSfxFiles[0]) == static_cast<int>(Sfx::Count));
 
 const float kSfxVolume[] = {
-    0.5f, 0.6f, 0.6f, 0.8f, 0.8f, 0.8f, 0.6f, 0.7f, 0.7f, 0.8f, 0.8f, 0.7f, 0.55f, 0.6f,
+    0.5f, 0.6f, 0.6f, 0.8f, 0.8f, 0.8f, 0.6f, 0.7f, 0.7f, 0.8f, 0.8f, 0.7f, 0.55f, 0.6f, 0.75f,
 };
 
 bool loadSound(const char* file, Sound& out) {

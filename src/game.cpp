@@ -32,6 +32,97 @@ constexpr float kSceneStrike = 1.15f;         // battle scene: seconds per strik
 constexpr float kSceneIntro = 0.6f;           // battle scene: fade in and stand-off before the first strike
 constexpr float kSceneOutro = 1.0f;           // battle scene: hold after the last strike (deaths, HP settling)
 constexpr float kSpriteScale = 52.0f / 112.0f;  // sprite art is authored ~112px tall; drawn 52px tall
+constexpr float kCutIn = 1.05f;               // battle scene: seconds a special-attack cut-in holds before the swing
+constexpr Color kPetal{255, 186, 210, 255};
+
+// ---- Anime-style effects -------------------------------------------------------------
+
+float hash01(int i, int salt = 0) {
+    unsigned h = static_cast<unsigned>(i) * 374761393u + static_cast<unsigned>(salt) * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return static_cast<float>((h ^ (h >> 16)) & 0xffffff) / 0xffffff;
+}
+
+float smoothstep01(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3 - 2 * x);
+}
+
+// Filled quad; both windings, since raylib culls one of them.
+void fillQuad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color col) {
+    DrawTriangle(a, b, c, col);
+    DrawTriangle(a, c, b, col);
+    DrawTriangle(a, c, d, col);
+    DrawTriangle(a, d, c, col);
+}
+
+void fillTri(Vector2 a, Vector2 b, Vector2 c, Color col) {
+    DrawTriangle(a, b, c, col);
+    DrawTriangle(a, c, b, col);
+}
+
+// Text with a thick outline, optionally tilted (degrees), centred on `pos`.
+void outlinedText(const char* text, Vector2 pos, float size, float rot, Color fill, Color outline, float thick = 3) {
+    Font f = GetFontDefault();
+    float spacing = size / 10;
+    Vector2 m = MeasureTextEx(f, text, size, spacing);
+    Vector2 origin{m.x / 2, m.y / 2};
+    for (int k = 0; k < 8; ++k) {
+        float a = k * PI / 4;
+        DrawTextPro(f, text, {pos.x + std::cos(a) * thick, pos.y + std::sin(a) * thick}, origin, rot, size, spacing, outline);
+    }
+    DrawTextPro(f, text, pos, origin, rot, size, spacing, fill);
+}
+
+// Cherry petals drifting down and across an area, tumbling as they fall.
+void drawPetals(float t, float w, float h, float alpha, int count = 28) {
+    for (int i = 0; i < count; ++i) {
+        float fall = 30 + hash01(i, 1) * 40, drift = 25 + hash01(i, 2) * 35;
+        float x = std::fmod(hash01(i, 3) * (w + 80) + t * drift + std::sin(t * 1.3f + i) * 24, w + 80) - 40;
+        float y = std::fmod(hash01(i, 4) * (h + 80) + t * fall, h + 80) - 40;
+        float spin = t * (1.5f + hash01(i, 5) * 2.5f) + i;
+        float len = 5 + hash01(i, 6) * 4, wid = len * 0.55f * std::fabs(std::cos(spin * 0.7f)) + 1;
+        Vector2 ax{std::cos(spin) * len, std::sin(spin) * len}, px{-std::sin(spin) * wid, std::cos(spin) * wid};
+        Color c = Fade(i % 3 ? kPetal : Color{255, 226, 236, 255}, alpha * 0.9f);
+        fillQuad({x - ax.x, y - ax.y}, {x + px.x, y + px.y}, {x + ax.x, y + ax.y}, {x - px.x, y - px.y}, c);
+    }
+}
+
+// A four-pointed sparkle.
+void sparkle(Vector2 p, float r, Color c) {
+    fillQuad({p.x - r, p.y}, {p.x, p.y - r * 0.18f}, {p.x + r, p.y}, {p.x, p.y + r * 0.18f}, c);
+    fillQuad({p.x, p.y - r}, {p.x + r * 0.18f, p.y}, {p.x, p.y + r}, {p.x - r * 0.18f, p.y}, c);
+}
+
+// Battle cry shown in a special attack's cut-in.
+const char* battleCry(const Unit& u, int variant) {
+    static const std::map<std::string, std::vector<const char*>> named = {
+        {"Rowan", {"This ends here!", "For the Ember March!"}},
+        {"Mira", {"Ride them down!", "You're wide open!"}},
+        {"Garrick", {"Not one step further!", "Break on my lance!"}},
+        {"Tobin", {"Right between the eyes!", "Got you!"}},
+        {"Elsa", {"Burn bright... IGNITE!", "Flames, answer me!"}},
+        {"Pell", {"From the heavens!", "Wings, don't fail me!"}},
+        {"Sable", {"Too slow!", "Blink and you'll miss it!"}},
+        {"Hale", {"Now THIS is worth the pay!", "Sellsword's honor!"}},
+        {"Kael", {"My lance points true now!", "Charge!"}},
+        {"Sera", {"For my family!", "I won't fall here!"}},
+        {"Vargus", {"Kneel before your lord!"}},
+        {"Corvin", {"Nothing personal.", "Your head's worth double!"}},
+        {"Skarde", {"Into the cairn with you!"}},
+        {"Ysolde", {"By my oath... fall!"}},
+        {"Orin", {"The fen remembers you!", "Darkness, take shape!"}},
+        {"Brannoc", {"Let it all burn!"}},
+        {"Morwen", {"Drown in the dark!", "Your soul is mine!"}},
+        {"Dorne", {"The wall does not fall!"}},
+        {"Malrec", {"Burn to ash, little lord!", "Behold the ember crown!"}},
+    };
+    auto it = named.find(u.name);
+    if (it != named.end()) return it->second[variant % it->second.size()];
+    static const char* player[] = {"Take this!", "Here I go!"};
+    static const char* enemy[] = {"Die!", "You're finished!"};
+    return (u.team == Team::Player ? player : enemy)[variant % 2];
+}
 
 // Seconds per frame for each animation; idle and walk loop, the rest play once.
 float frameTime(const std::string& anim) {
@@ -42,13 +133,15 @@ float frameTime(const std::string& anim) {
 
 // A palette swap for building new classes out of existing sprite art. Each band picks out colored
 // pixels whose hue falls in [lo, hi] (degrees), rotates their hue and scales saturation/brightness.
-// Near-grey pixels (steel, white coats) are scaled by `greyVal`. Skin tones are never touched.
+// Near-grey pixels (steel, white coats) are scaled by `greyVal`, and tinted toward `greyHue` (degrees)
+// with at least `greySat` saturation when greyHue >= 0: bronze or blood-red plate. Skin tones are never touched.
 struct HueBand {
     float lo, hi, shift, sat, val;
 };
 struct Recolor {
     std::vector<HueBand> bands;
     float greyVal = 1;
+    float greyHue = -1, greySat = 0;
 };
 
 Image recolorImage(const char* png, const Recolor& rc) {
@@ -63,6 +156,10 @@ Image recolorImage(const char* png, const Recolor& rc) {
         bool skin = h >= 8 && h <= 42 && sat > 0.15f && sat < 0.75f && v > 0.45f;
         if (sat <= 0.18f) {
             v = std::min(1.0f, v * rc.greyVal);
+            if (rc.greyHue >= 0) {
+                h = rc.greyHue;
+                sat = std::max(sat, rc.greySat * (0.4f + 0.6f * v));  // keep highlights from going garish
+            }
         } else if (!skin) {
             for (const HueBand& b : rc.bands) {
                 if (h < b.lo || h > b.hi) continue;
@@ -161,6 +258,8 @@ const std::vector<Texture2D>* Game::backdropFor() const {
         case 0: return get("forest");     // the Border Fields
         case 2: return get("mountains");  // Ember Peak
         case 3: return get("mountains");  // the Drowned Ford, in the valley below the peak
+        case 4: return get("forest");     // the Burning Granary, farmland and orchards
+        case 5: return get("forest");     // Hollowmere
         default: return nullptr;          // city and castle: no backdrop yet
     }
 }
@@ -243,6 +342,14 @@ void Game::loadSprites() {
         {"Paladin", "Cavalier", {{{180, 260, -170, 1.0f, 1.25f}}, 1.12f}},
         // white pegasus -> shadowed, everything colored shifted toward violet
         {"Dark Flier", "Pegasus Knight", {{{0, 360, 120, 1.0f, 0.7f}}, 0.38f}},
+        // grey iron -> blood-red plate, leather darkened
+        {"Berserker", "Brigand", {{{0, 360, 0, 1.0f, 0.75f}}, 1.15f, 356, 0.85f}},
+        // bluish steel and cape -> bronze, red plume and shield crest -> deep green
+        {"Warden", "Knight", {{{330, 360, 140, 0.9f, 0.7f}, {0, 20, 130, 0.9f, 0.7f}, {170, 270, -185, 1.7f, 0.85f}}, 1.0f, 34, 0.5f}},
+        // forest green -> midnight blue, brown cloak and leathers -> slate
+        {"Sniper", "Archer", {{{60, 175, 125, 0.95f, 0.75f}, {0, 59, 190, 0.55f, 0.8f}}, 0.85f}},
+        // violet robe -> fen green, teal lining -> tarnished bronze
+        {"Shaman", "Mage", {{{245, 330, -165, 0.85f, 0.7f}, {140, 235, -150, 0.6f, 0.75f}}, 0.85f}},
     };
     for (const auto& [cls, base, rc] : variants) {
         auto it = sprites.find(base);
@@ -288,6 +395,9 @@ void Game::startChapter() {
     objective = lv.objective;
     chapterName = lv.name;
     villages = lv.villages;
+    reinforcements = lv.reinforcements;
+    surviveTurns = lv.surviveTurns;
+    rout = lv.rout;
     units.clear();
     units.insert(units.end(), lv.units.begin(), lv.units.end());
     // Deploy the army: the level's start tiles first, then (for recruits beyond them) the nearest open tiles.
@@ -626,6 +736,11 @@ void Game::addPopup(int x, int y, std::string text, Color c) {
 
 void Game::beginPhase(Team t) {
     phase = t;
+    if (t == Team::Player && surviveTurns > 0 && turn >= surviveTurns) {  // held out: the chapter is won
+        state = State::Victory;
+        audio.playVictory();
+        return;
+    }
     if (t == Team::Player) ++turn;
     for (auto& u : units) {
         if (!u.alive || u.team != t) continue;
@@ -638,6 +753,7 @@ void Game::beginPhase(Team t) {
             addPopup(u.x, u.y, "+" + std::to_string(amt), kHealColor);
         }
     }
+    if (t == Team::Enemy) spawnReinforcements();
     active = inspect = -1;
     bannerText = t == Team::Player ? "PLAYER PHASE" : "ENEMY PHASE";
     audio.play(t == Team::Player ? Sfx::PhasePlayer : Sfx::PhaseEnemy);
@@ -645,10 +761,43 @@ void Game::beginPhase(Team t) {
     state = State::Banner;
 }
 
+void Game::spawnReinforcements() {
+    bool arrived = false;
+    for (auto it = reinforcements.begin(); it != reinforcements.end();) {
+        if (it->turn > turn) {
+            ++it;
+            continue;
+        }
+        // Enter at the planned tile, or the nearest open one the unit can stand on if it's taken.
+        Unit u = it->unit;
+        it = reinforcements.erase(it);
+        int best = INT_MAX, bx = -1, by = -1;
+        for (int y = 0; y < map.h; ++y)
+            for (int x = 0; x < map.w; ++x) {
+                int d = manhattan(x, y, u.x, u.y);
+                if (d < best && unitAt(x, y) < 0 && moveCost(map.at(x, y), u.moveType) > 0) {
+                    best = d;
+                    bx = x;
+                    by = y;
+                }
+            }
+        if (bx < 0) continue;
+        u.x = bx;
+        u.y = by;
+        u.drawX = static_cast<float>(bx);
+        u.drawY = static_cast<float>(by);
+        u.done = true;  // they march in this phase and fight from the next
+        units.push_back(u);
+        addPopup(bx, by, "!", {255, 120, 120, 255});
+        arrived = true;
+    }
+    if (arrived) message = "Enemy reinforcements have arrived!";
+}
+
 void Game::afterAction() {
     active = -1;
-    bool bossDead = std::any_of(units.begin(), units.end(), [](const Unit& u) { return u.isBoss && !u.alive; });
-    if (bossDead || !teamAlive(Team::Enemy)) {
+    bool bossDead = !rout && std::any_of(units.begin(), units.end(), [](const Unit& u) { return u.isBoss && !u.alive; });
+    if (bossDead || (!teamAlive(Team::Enemy) && reinforcements.empty())) {
         state = State::Victory;
         audio.playVictory();
         return;
@@ -773,6 +922,7 @@ void Game::startCombat(int a, int d) {
     combatTimer = sceneActive ? -kSceneIntro : 0;  // negative: the scene's stand-off before strike one
     strikeApplied = false;
     landed[0] = landed[1] = false;
+    beginStrike();
     message = units[a].name + " attacks " + units[d].name + "!";
     state = State::Combat;
     for (int ui : {a, d}) {
@@ -796,6 +946,17 @@ void Game::startHeal(int h, int t) {
     message = h == t ? units[h].name + " heals." : units[h].name + " heals " + target.name + ".";
     combatTimer = 0;
     state = State::Combat;
+}
+
+void Game::beginStrike() {
+    cutIn = cutInSounded = false;
+    if (!sceneActive || strikeIndex >= strikes.size()) return;
+    const Strike& s = strikes[strikeIndex];
+    const Unit& striker = units[s.byAttacker ? combatA : combatD];
+    const Unit& victim = units[s.byAttacker ? combatD : combatA];
+    bool lethal = s.hit && victim.hp - s.damage <= 0;
+    cutIn = s.hit && (s.crit || (lethal && (victim.isBoss || striker.isBoss)));
+    if (cutIn) combatTimer -= kCutIn;  // the cut-in plays in the stretch before the strike's clock reaches 0
 }
 
 void Game::applyStrike(const Strike& s) {
@@ -832,6 +993,10 @@ void Game::updateCombat(float dt) {
         return;
     }
     if (strikeIndex < strikes.size()) {
+        if (cutIn && !cutInSounded && combatTimer >= -kCutIn) {
+            audio.play(Sfx::CutIn);
+            cutInSounded = true;
+        }
         if (!strikeApplied && combatTimer >= strikeImpact()) {
             applyStrike(strikes[strikeIndex]);
             strikeApplied = true;
@@ -840,6 +1005,7 @@ void Game::updateCombat(float dt) {
             ++strikeIndex;
             combatTimer = 0;
             strikeApplied = false;
+            beginStrike();
         }
     } else if (combatTimer >= (sceneActive ? kSceneOutro : 0.4f)) {
         endCombat();
@@ -1939,7 +2105,8 @@ void Game::drawPanel(int px) const {
     int x = px + 16;
 
     Color phaseColor = phase == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
-    DrawText(TextFormat("Turn %d", turn), x, 14, 22, kText);
+    if (surviveTurns > 0) DrawText(TextFormat("Turn %d/%d", turn, surviveTurns), x, 14, 22, kText);
+    else DrawText(TextFormat("Turn %d", turn), x, 14, 22, kText);
     DrawText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x + 110, 18, 18, phaseColor);
     DrawText(TextFormat("Goal: %s", objective.c_str()), x, 44, 16, kDim);
 
@@ -1996,19 +2163,43 @@ void Game::drawLevelUp() const {
     const LevelUpInfo& info = levelUps.front();
     const Unit& u = units[info.unit];
     Rectangle r{MAP_PX_W / 2.0f - 150, MAP_PX_H / 2.0f - 150, 300, 300};
-    DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.35f));
+    Vector2 c{r.x + r.width / 2, r.y + r.height / 2};
+    float lt = levelTimer, pop = smoothstep01(lt / 0.25f);
+    DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.45f));
+    // A slowly turning sunburst behind the panel.
+    for (int i = 0; i < 18; ++i) {
+        float a0 = i * 2 * PI / 18 + lt * 0.4f, a1 = a0 + PI / 18;
+        fillTri(c, {c.x + std::cos(a0) * 520, c.y + std::sin(a0) * 520}, {c.x + std::cos(a1) * 520, c.y + std::sin(a1) * 520},
+                Fade({255, 210, 110, 255}, 0.16f * pop));
+    }
+    for (int i = 0; i < 16; ++i) {  // twinkling sparkles around it
+        float tw = std::sin(lt * 5 + i * 1.7f);
+        if (tw <= 0) continue;
+        float ang = hash01(i, 41) * 2 * PI, dist = 170 + hash01(i, 42) * 120;
+        sparkle({c.x + std::cos(ang) * dist, c.y + std::sin(ang) * dist * 0.8f}, (6 + 10 * hash01(i, 43)) * tw * pop,
+                Fade(WHITE, tw * pop));
+    }
     DrawRectangleRounded(r, 0.08f, 8, {24, 30, 60, 245});
     DrawRectangleRoundedLinesEx(r, 0.08f, 8, 2, {255, 220, 120, 255});
-    drawTextCentered("LEVEL UP!", static_cast<int>(r.x + r.width / 2), static_cast<int>(r.y + 14), 28, {255, 220, 120, 255});
+    {
+        float bounce = 1 + 0.5f * (1 - pop) + 0.06f * std::sin(lt * 6);
+        float wob = 4 * std::sin(lt * 3);
+        outlinedText("LEVEL UP!!", {c.x, r.y + 26}, 40 * bounce, -4 + wob, {255, 226, 120, 255}, {150, 60, 20, 255}, 3);
+    }
     drawTextCentered(TextFormat("%s  Lv %d", u.name.c_str(), info.level), static_cast<int>(r.x + r.width / 2),
-                     static_cast<int>(r.y + 48), 20, kText);
+                     static_cast<int>(r.y + 54), 20, kText);
     for (int i = 0; i < kStatCount; ++i) {
         int col = i % 2, row = i / 2;
         int sx = static_cast<int>(r.x + 30 + col * 130), sy = static_cast<int>(r.y + 90 + row * 46);
         int gain = info.gains.*kStatMembers[i];
         DrawText(kStatNames[i], sx, sy, 20, kDim);
         DrawText(TextFormat("%d", u.stats.*kStatMembers[i]), sx + 46, sy, 20, kText);
-        if (gain) DrawText("+1", sx + 80, sy, 20, {120, 240, 140, 255});
+        float appear = lt - 0.3f - i * 0.07f;  // gains pop in one after another
+        if (gain && appear > 0) {
+            float k = smoothstep01(appear / 0.15f), size = 20 + 14 * (1 - k);
+            outlinedText("+1", {sx + 92.0f, sy + 10.0f}, size, 0, {130, 255, 150, 255}, {20, 70, 30, 255}, 2);
+            if (appear < 0.35f) sparkle({sx + 106.0f, sy + 2.0f}, 14 * (1 - appear / 0.35f), WHITE);
+        }
     }
 }
 
@@ -2017,6 +2208,35 @@ void Game::drawCenterBanner(const char* text, Color c, const char* sub) const {
     DrawRectangle(0, static_cast<int>(cy - 44), MAP_PX_W, 88, Fade(BLACK, 0.6f));
     drawTextCentered(text, MAP_PX_W / 2, static_cast<int>(cy - 26), 44, c);
     if (sub) drawTextCentered(sub, MAP_PX_W / 2, static_cast<int>(cy + 22), 18, kText);
+}
+
+void Game::drawPhaseBanner() const {
+    constexpr float kLen = 1.3f;  // matches the banner's timer in beginPhase
+    float e = kLen - bannerTimer;
+    bool player = phase == Team::Player;
+    Color deep = player ? Color{20, 40, 110, 255} : Color{100, 16, 30, 255};
+    Color bright = player ? Color{120, 170, 255, 255} : Color{255, 110, 110, 255};
+    float in = smoothstep01(e / 0.22f), out = smoothstep01((e - (kLen - 0.25f)) / 0.25f);
+    float W = MAP_PX_W, cy = MAP_PX_H / 2.0f, half = 50, slant = 34;
+    float ox = -W * (1 - in) + W * out;  // in from the left, out to the right
+    auto edgeY = [&](float y, float x) { return y + slant - 2 * slant * (x - ox) / W; };
+    float xl = ox - 40, xr = ox + W + 40;
+
+    DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.3f * in * (1 - out)));
+    fillQuad({xl, edgeY(cy - half, xl)}, {xl, edgeY(cy + half, xl)}, {xr, edgeY(cy + half, xr)},
+             {xr, edgeY(cy - half, xr)}, Fade(deep, 0.92f));
+    for (float y : {cy - half, cy + half}) DrawLineEx({xl, edgeY(y, xl)}, {xr, edgeY(y, xr)}, 4, WHITE);
+    for (float y : {cy - half - 9, cy + half + 9}) DrawLineEx({xl, edgeY(y, xl)}, {xr, edgeY(y, xr)}, 2, bright);
+
+    // The words trail the band a moment, then lock in.
+    float lag = smoothstep01((e - 0.08f) / 0.22f);
+    float tx = W / 2 - W * (1 - lag) * 0.3f + ox * 1.2f;
+    float angle = -2 * slant / W * 57.3f;
+    bool opening = turn == 1 && player;
+    outlinedText(bannerText.c_str(), {tx, edgeY(cy - (opening ? 12 : 0), tx)}, 50, angle, WHITE, deep, 4);
+    if (opening) outlinedText(chapterName.c_str(), {tx, edgeY(cy + 28, tx)}, 20, angle, bright, BLACK, 2);
+    float g = std::sin(std::clamp((e - 0.3f) / 0.4f, 0.0f, 1.0f) * PI);
+    if (g > 0) sparkle({tx + MeasureText(bannerText.c_str(), 50) / 2.0f + 10, edgeY(cy - 30, tx + 200)}, 26 * g, Fade(WHITE, g));
 }
 
 void Game::drawBattleScene() const {
@@ -2140,7 +2360,7 @@ void Game::drawBattleScene() const {
                         // The art flies right with the ball at its right end; flip to fly left.
                         DrawTexturePro(fireball, {f * fw, 0, dir > 0 ? fw : -fw, fh},
                                        {px - (dir > 0 ? fw * sc * 0.8f : fw * sc * 0.2f), py - fh * sc / 2, fw * sc, fh * sc},
-                                       {0, 0}, 0, fade(WHITE));
+                                       {0, 0}, 0, fade(units[striker].weapon.name == "Flux" ? Color{190, 110, 255, 255} : WHITE));
                     } else {
                         DrawCircleV({px, py}, 20, fade({255, 140, 40, 255}, 0.35f));
                         DrawCircleV({px, py}, 11, fade({255, 190, 60, 255}));
@@ -2162,7 +2382,18 @@ void Game::drawBattleScene() const {
                                {vx + std::cos(ang) * len, chest + std::sin(ang) * len}, 3, fade({255, 240, 180, 255}));
                 }
             }
-            if (s->crit && since < 0.2f) DrawRectangle(0, 0, static_cast<int>(kW), static_cast<int>(kH), fade(WHITE, 0.8f * (1 - since / 0.2f)));
+            bool special = s->hit && (s->crit || cutIn);
+            if (special && since < 0.1f) {
+                // Impact frame: a split second of stark white with the fighters as black silhouettes.
+                DrawRectangle(0, 0, static_cast<int>(kW), static_cast<int>(kH), fade(WHITE));
+                for (int k = 0; k < 2; ++k)
+                    drawUnitSprite(who[k], {fx[k], kFeetY}, kScale, who[k] == right, fade(BLACK), true);
+            } else if (special && since < 0.45f) {
+                float a = 1 - since / 0.45f;
+                DrawRectangle(0, 0, static_cast<int>(kW), static_cast<int>(kH), fade(WHITE, 0.55f * a * a));
+            } else if (s->crit && since < 0.2f) {
+                DrawRectangle(0, 0, static_cast<int>(kW), static_cast<int>(kH), fade(WHITE, 0.8f * (1 - since / 0.2f)));
+            }
             if (since < 0.8f) {
                 const char* text = !s->hit ? "MISS" : TextFormat("%d", s->damage);
                 Color c = !s->hit ? Color{220, 220, 230, 255} : s->crit ? Color{255, 200, 40, 255} : WHITE;
@@ -2174,6 +2405,11 @@ void Game::drawBattleScene() const {
                 if (s->crit && s->hit) drawTextCentered("CRITICAL!", static_cast<int>(vx), y - 34, 26, fade({255, 120, 60, 255}, a));
             }
         }
+    }
+
+    if (cutIn && strikeIndex < strikes.size() && combatTimer < 0 && combatTimer >= -kCutIn) {
+        int who2 = strikes[strikeIndex].byAttacker ? combatA : combatD;
+        drawCutIn(combatTimer + kCutIn, who2, who2 == right);
     }
 
     // HUD: one panel per side with name, weapon, HIT/DMG/CRT, and an HP bar that drains.
@@ -2205,6 +2441,59 @@ void Game::drawBattleScene() const {
     }
 }
 
+void Game::drawCutIn(float ct, int striker, bool fromRight) const {
+    constexpr float kW = SCREEN_W, kTop = 0, kBottom = 384;  // the scene above the HUD panels
+    const Unit& u = units[striker];
+    float in = smoothstep01(ct / 0.16f), out = smoothstep01((ct - (kCutIn - 0.18f)) / 0.18f);
+    float a = in * (1 - out);
+    float dir = fromRight ? 1.0f : -1.0f;               // the band sweeps in from the striker's side...
+    float ox = dir * kW * (1 - in) - dir * kW * out;    // ...and leaves through the other
+    DrawRectangle(0, static_cast<int>(kTop), static_cast<int>(kW), static_cast<int>(kBottom - kTop), Fade(BLACK, 0.6f * a));
+
+    // The band: slanted, in the striker's team colours, edged in white.
+    bool player = u.team == Team::Player;
+    Color deep = player ? Color{22, 44, 120, 255} : Color{110, 18, 34, 255};
+    Color bright = player ? Color{70, 140, 255, 255} : Color{255, 80, 70, 255};
+    constexpr float kY0 = 86, kY1 = 300, kSlant = 26;
+    auto edgeY = [&](float y, float x) { return y + kSlant - 2 * kSlant * (x - ox) / kW; };  // higher on the right
+    float xl = ox - 40, xr = ox + kW + 40;
+    fillQuad({xl, edgeY(kY0, xl)}, {xl, edgeY(kY1, xl)}, {xr, edgeY(kY1, xr)}, {xr, edgeY(kY0, xr)}, deep);
+    // A brighter stripe through the middle, like a light streak.
+    fillQuad({xl, edgeY(kY0 + 70, xl)}, {xl, edgeY(kY1 - 60, xl)}, {xr, edgeY(kY1 - 60, xr)}, {xr, edgeY(kY0 + 70, xr)},
+             Fade(bright, 0.45f));
+
+    // Close-up: the striker drawn huge, pushing in, cropped to the band.
+    float zoom = 3.4f + 0.35f * smoothstep01(ct / kCutIn);
+    float px = ox + (fromRight ? kW * 0.7f : kW * 0.3f) - dir * 30 * ct;
+    // Crop to the band where the figure stands (the slant barely moves across its width).
+    float cropTop = std::max(edgeY(kY0, px - 200), edgeY(kY0, px + 200)) + 3;
+    float cropBot = std::min(edgeY(kY1, px - 200), edgeY(kY1, px + 200)) - 3;
+    BeginScissorMode(0, static_cast<int>(cropTop), static_cast<int>(kW), static_cast<int>(cropBot - cropTop));
+    BeginBlendMode(BLEND_ADDITIVE);  // an aura in the team's colour
+    drawUnitSprite(striker, {px + dir * 10, kY0 + 36 + 104 * zoom}, zoom * 1.04f, fromRight, Fade(bright, 0.8f), true);
+    EndBlendMode();
+    drawUnitSprite(striker, {px, kY0 + 40 + 104 * zoom}, zoom, fromRight, WHITE, true);
+    EndScissorMode();
+    for (float y : {kY0, kY1}) DrawLineEx({xl, edgeY(y, xl)}, {xr, edgeY(y, xr)}, 5, WHITE);
+    for (float y : {kY0 - 10, kY1 + 10}) DrawLineEx({xl, edgeY(y, xl)}, {xr, edgeY(y, xr)}, 2, Fade(bright, 0.9f));
+
+    // Battle cry: punches in big, then settles, on the side away from the portrait.
+    float tc = ct - 0.18f;
+    if (tc > 0) {
+        float punch = 1 - smoothstep01(tc / 0.12f);
+        float tx = ox + (fromRight ? kW * 0.32f : kW * 0.68f) + dir * 14 * tc;
+        const char* cry = battleCry(u, static_cast<int>(strikeIndex));
+        float size = 50 + 30 * punch;
+        float angle = -2 * kSlant / kW * 57.3f;
+        outlinedText(cry, {tx, edgeY((kY0 + kY1) / 2 - 8, tx)}, size, angle, WHITE, BLACK, 4);
+        outlinedText(u.name.c_str(), {tx - dir * 120, edgeY(kY0 + 26, tx - dir * 120)}, 26, angle,
+                     player ? Color{170, 210, 255, 255} : Color{255, 190, 170, 255}, BLACK, 2);
+        // A glint sparkling off the close-up.
+        float g = std::sin(std::clamp((ct - 0.3f) / 0.35f, 0.0f, 1.0f) * PI);
+        if (g > 0) sparkle({px - dir * 60, kY0 + 80}, 46 * g, Fade(WHITE, g));
+    }
+}
+
 void Game::draw() const {
     DrawRectangle(0, 0, SCREEN_W, SCREEN_H, kPanelBg);  // not ClearBackground: main letterboxes around us
     rlPushMatrix();
@@ -2222,10 +2511,9 @@ void Game::draw() const {
     drawLevelUp();
 
     if (state == State::Banner) {
-        Color c = phase == Team::Player ? Color{120, 170, 255, 255} : Color{255, 110, 110, 255};
-        bool opening = turn == 1 && phase == Team::Player;
-        drawCenterBanner(bannerText.c_str(), c, opening ? chapterName.c_str() : nullptr);
+        drawPhaseBanner();
     } else if (state == State::Victory) {
+        drawPetals(static_cast<float>(GetTime()), MAP_PX_W, MAP_PX_H, 1, 40);
         drawCenterBanner(over() ? "VICTORY" : "CHAPTER CLEAR", {255, 220, 120, 255},
                          TextFormat("Cleared on turn %d", turn));
     } else if (state == State::Defeat) {
@@ -2265,6 +2553,11 @@ void Game::drawDialogue() const {
     float h = 150, w = MAP_PX_W - 40.0f;
     Rectangle r{20, 14, w, h};  // top of the map: armies deploy along the bottom
     DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.25f));
+    drawPetals(static_cast<float>(GetTime()), MAP_PX_W, MAP_PX_H, 0.85f);
+    // Excited lines ("!") jolt the box; trailing-off ones ("...") don't.
+    bool excited = line.text.find('!') != std::string::npos;
+    bool uneasy = line.text.find("...") != std::string::npos || line.text.find('?') != std::string::npos;
+    if (excited && dialogueT < 0.25f) r.x += std::sin(dialogueT * 90) * 5 * (1 - dialogueT / 0.25f);
     DrawRectangleRounded(r, 0.08f, 8, {20, 24, 48, 240});
     DrawRectangleRoundedLinesEx(r, 0.08f, 8, 2, {180, 190, 230, 255});
 
@@ -2280,12 +2573,38 @@ void Game::drawDialogue() const {
         DrawRectangleLinesEx(pf, 2, {220, 200, 150, 255});
         BeginScissorMode(static_cast<int>(pf.x), static_cast<int>(pf.y), static_cast<int>(pf.width),
                          static_cast<int>(pf.height));
-        drawUnitSprite(speaker, {pf.x + pf.width / 2, pf.y + pf.height + 14}, 1.15f, false, WHITE, true);
+        // A little hop when the line is exclaimed.
+        float hop = excited ? std::fabs(std::sin(std::min(dialogueT, 0.36f) * PI / 0.18f)) * 8 : 0;
+        drawUnitSprite(speaker, {pf.x + pf.width / 2, pf.y + pf.height + 14 - hop}, 1.15f, false, WHITE, true);
         EndScissorMode();
+        // Anime emotes: a burst for shouts, a sweat drop for unease.
+        Vector2 em{pf.x + pf.width - 14, pf.y + 18};
+        if (excited && dialogueT < 1.2f) {
+            float k = smoothstep01(dialogueT / 0.12f);
+            for (int i = 0; i < 3; ++i) {
+                float ang = -PI / 2 + (i - 1) * 0.6f;
+                DrawLineEx({em.x + std::cos(ang) * 6, em.y + std::sin(ang) * 6},
+                           {em.x + std::cos(ang) * 6 * (1 + 1.6f * k), em.y + std::sin(ang) * 6 * (1 + 1.6f * k)}, 3,
+                           {255, 230, 90, 255});
+            }
+        } else if (uneasy) {
+            float dy = std::fmod(dialogueT * 14, 10);
+            Vector2 d{em.x - 4, em.y + dy};
+            fillTri({d.x, d.y - 9}, {d.x - 5, d.y + 2}, {d.x + 5, d.y + 2}, {150, 210, 255, 255});
+            DrawCircleV({d.x, d.y + 2}, 5, {150, 210, 255, 255});
+            DrawCircleV({d.x - 1.5f, d.y + 1}, 1.5f, WHITE);
+        }
         textX = pf.x + pf.width + 18;
     }
-    if (!line.speaker.empty())
-        DrawText(line.speaker.c_str(), static_cast<int>(textX), static_cast<int>(r.y + 14), 22, {255, 220, 120, 255});
+    if (!line.speaker.empty()) {
+        // Name tag: a slanted ribbon in the speaker's colours.
+        bool enemy = speaker >= 0 && units[speaker].team == Team::Enemy;
+        Color tag = enemy ? Color{150, 34, 44, 255} : Color{40, 80, 170, 255};
+        float tw = static_cast<float>(MeasureText(line.speaker.c_str(), 22)) + 28, ty = r.y + 10;
+        fillQuad({textX - 6, ty + 28}, {textX + 4, ty}, {textX + tw + 4, ty}, {textX + tw - 6, ty + 28}, tag);
+        DrawLineEx({textX - 6, ty + 30}, {textX + tw - 6, ty + 30}, 2, {255, 220, 120, 255});
+        DrawText(line.speaker.c_str(), static_cast<int>(textX + 10), static_cast<int>(ty + 4), 22, {255, 236, 170, 255});
+    }
 
     // Type the text out, wrapping on word boundaries.
     size_t shown = std::min(line.text.size(), static_cast<size_t>(dialogueT * 60));

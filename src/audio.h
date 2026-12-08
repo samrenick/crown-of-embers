@@ -2,7 +2,7 @@
 #include "raylib.h"
 
 enum class Sfx {
-    Cursor, Select, Cancel, Hit, Arrow, Fire, Miss, Crit, Death, Heal, LevelUp, Drop, PhasePlayer, PhaseEnemy,
+    Cursor, Select, Cancel, Hit, Arrow, Fire, Miss, Crit, Death, Heal, LevelUp, Drop, PhasePlayer, PhaseEnemy, CutIn,
     Count
 };
 

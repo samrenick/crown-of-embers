@@ -627,6 +627,17 @@ def sfx_stat():
     return s.out(0.4)
 
 
+def sfx_cutin():
+    """The cut-in before a special attack: a rising whoosh into a bright blade "shing"."""
+    s = Synth(0.9, seed=9)
+    s.noise(0, 0.35, amp=0.45, attack=0.25, decay=0.3, lp0=0.05, lp1=0.7, hp=0.1)   # rush of air
+    for f, a in ((2490, 0.3), (3730, 0.18), (5120, 0.1), (6980, 0.06)):           # the shing
+        s.tone(0.3, 0.55, f, f * 1.01, amp=a, attack=0.002, decay=0.35)
+    s.noise(0.3, 0.05, amp=0.35, decay=0.02, lp0=0.95, hp=0.4)                     # its edge
+    s.tone(0.3, 0.3, 90, 50, amp=0.5, decay=0.12)                                  # weight
+    return s.out(0.7)
+
+
 # ---------------------------------------------------------------------------
 
 
@@ -677,7 +688,7 @@ def main():
 
     synths = {"cursor": sfx_cursor, "select": sfx_select, "cancel": sfx_cancel, "hit": sfx_hit,
               "arrow": sfx_arrow, "fire": sfx_fire, "miss": sfx_miss, "death": sfx_death,
-              "drop": sfx_drop, "stat": sfx_stat}
+              "drop": sfx_drop, "stat": sfx_stat, "cutin": sfx_cutin}
     for name, make in synths.items():
         write_wav(os.path.join(OUT, name + ".wav"), make(), channels=1)
     print("done:", OUT)
