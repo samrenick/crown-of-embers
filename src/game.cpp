@@ -1,10 +1,12 @@
 #include "game.h"
 #include "assets.h"
+#include "save.h"
 #include "rlgl.h"
 #include <algorithm>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <queue>
 #include <sstream>
@@ -209,10 +211,11 @@ const char* weaponTypeName(WeaponType t) {
 // Setup and queries
 // ---------------------------------------------------------------------------
 
-Game::Game(bool autoplay, int startChapter) : rng(std::random_device{}()), autoplay(autoplay) {
+Game::Game(bool autoplay, int startChapter, bool persist)
+    : rng(std::random_device{}()), autoplay(autoplay), persist(persist) {
     loadSprites();
     loadArt();
-    newCampaign(startChapter);
+    if (!persist || !resume()) newCampaign(startChapter);
 }
 
 Game::~Game() {
@@ -372,7 +375,7 @@ void Game::newCampaign(int startChapter) {
     this->startChapter();
 }
 
-void Game::advanceChapter() {
+std::vector<Unit> Game::survivors() const {
     // The whole army carries over with their levels and EXP; anyone who fell comes back, healed and set down.
     std::vector<Unit> next;
     for (const Unit& u : units) {
@@ -384,9 +387,139 @@ void Game::advanceChapter() {
         s.carrying = s.carriedBy = -1;
         next.push_back(s);
     }
-    roster = next;
+    return next;
+}
+
+void Game::advanceChapter() {
+    roster = survivors();
     ++chapter;
     startChapter();
+}
+
+// ---------------------------------------------------------------------------
+// Saving and resuming
+// ---------------------------------------------------------------------------
+
+// Save file: "COE1", the chapter, the army it started with, then 0, or 1 and the battle in progress
+// (turn, map tiles, the villages still standing, and every unit).
+void Game::writeSave(const std::string& text) const {
+    if (!persist) return;
+    std::string path = savePath(), tmp = path + ".tmp";
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        out << text;
+        if (!out.flush()) return;
+    }
+    // Replace in one step, so a crash never leaves half a save (std::filesystem's rename overwrites on Windows too).
+    std::filesystem::rename(tmp, path, ec);
+}
+
+void Game::saveChapterStart(int chapterIndex, const std::vector<Unit>& army) const {
+    std::ostringstream out;
+    out << "COE1\n" << chapterIndex << '\n';
+    writeUnits(out, army);
+    out << "0\n";
+    writeSave(out.str());
+}
+
+void Game::saveBattle() const {
+    std::ostringstream out;
+    out << "COE1\n" << chapter << '\n';
+    writeUnits(out, roster);
+    out << "1\n" << turn << '\n' << map.w << ' ' << map.h << '\n';
+    for (Terrain t : map.tiles) out << static_cast<int>(t) << ' ';
+    out << '\n' << villages.size() << ' ';
+    for (const Village& v : villages) out << v.x << ' ' << v.y << ' ';
+    out << '\n';
+    writeUnits(out, units);
+    writeSave(out.str());
+}
+
+bool Game::resume() {
+    std::ifstream in(savePath(), std::ios::binary);
+    std::string magic;
+    int savedChapter = 0, inBattle = 0;
+    std::vector<Unit> savedRoster;
+    if (!in || !(in >> magic) || magic != "COE1" || !(in >> savedChapter) || savedChapter < 0 ||
+        savedChapter >= kChapterCount || !readUnits(in, savedRoster) || savedRoster.empty() || !(in >> inBattle))
+        return false;
+    if (!inBattle) {
+        chapter = savedChapter;
+        roster = savedRoster;
+        startChapter();
+        return true;
+    }
+
+    int savedTurn = 0, w = 0, h = 0;
+    Level lv = makeLevel(savedChapter);
+    if (!(in >> savedTurn >> w >> h) || w != lv.map.w || h != lv.map.h) return false;
+    std::vector<Terrain> tiles(w * h);
+    for (Terrain& t : tiles) {
+        int v = -1;
+        if (!(in >> v) || v < 0 || v > static_cast<int>(Terrain::Visited)) return false;
+        t = static_cast<Terrain>(v);
+    }
+    size_t villageCount = 0;
+    if (!(in >> villageCount) || villageCount > lv.villages.size()) return false;
+    std::vector<Village> standing;
+    for (size_t i = 0; i < villageCount; ++i) {
+        int x = 0, y = 0;
+        if (!(in >> x >> y)) return false;
+        for (const Village& v : lv.villages)
+            if (v.x == x && v.y == y) standing.push_back(v);
+    }
+    std::vector<Unit> savedUnits;
+    if (!readUnits(in, savedUnits) || savedUnits.empty()) return false;
+    bool hasLord = std::any_of(savedUnits.begin(), savedUnits.end(), [](const Unit& u) { return u.isLord; });
+    if (!hasLord) return false;
+
+    // Everything checks out: rebuild the chapter as it was.
+    chapter = savedChapter;
+    roster = savedRoster;
+    map = lv.map;
+    map.tiles = tiles;
+    objective = lv.objective;
+    chapterName = lv.name;
+    surviveTurns = lv.surviveTurns;
+    rout = lv.rout;
+    villages = standing;
+    units = savedUnits;
+    turn = savedTurn;
+    // Reinforcements for turn N come in on turn N's enemy phase, which hasn't happened yet.
+    reinforcements.clear();
+    for (const Reinforcement& r : lv.reinforcements)
+        if (r.turn >= turn) reinforcements.push_back(r);
+    phase = Team::Player;
+    active = inspect = -1;
+    pendingAttack = -1;
+    sceneActive = false;
+    showDanger = false;
+    popups.clear();
+    levelUps.clear();
+    message = TextFormat("Welcome back! %s, turn %d.", chapterName.c_str(), turn);
+    audio.startTheme();
+    int lord = lordIndex();
+    cursorX = units[lord].x;
+    cursorY = units[lord].y;
+    bannerText = "PLAYER PHASE";
+    bannerTimer = 1.3f;
+    state = State::Banner;
+    return true;
+}
+
+void Game::onStateEntered() {
+    if (!persist) return;
+    if (state == State::PlayerIdle) {
+        saveBattle();
+    } else if (state == State::Victory) {
+        if (chapter + 1 < kChapterCount) saveChapterStart(chapter + 1, survivors());
+        else saveChapterStart(0, startingRoster());  // the campaign is won: next time, a fresh start
+    } else if (state == State::Defeat) {
+        saveChapterStart(chapter, roster);  // losing restarts the chapter, even after quitting
+    }
 }
 
 void Game::startChapter() {
@@ -897,7 +1030,7 @@ void Game::openActionMenu() {
 }
 
 void Game::openMapMenu() {
-    menu = {"End Turn", showDanger ? "Hide Danger" : "Danger Zone", "Cancel"};
+    menu = {"End Turn", showDanger ? "Hide Danger" : "Danger Zone", "New Game", "Cancel"};
     menuIndex = 0;
     menuKind = MenuKind::Map;
     state = State::Menu;
@@ -1422,6 +1555,12 @@ void Game::updateMenu(const Input& in) {
         afterAction();
     } else if (choice == "End Turn") {
         beginPhase(Team::Enemy);
+    } else if (choice == "New Game") {
+        menu = {"Start Over", "Cancel"};  // confirm first: this throws away the campaign
+        menuIndex = 1;
+    } else if (choice == "Start Over") {
+        newCampaign(0);
+        saveChapterStart(0, roster);
     } else if (choice == "Danger Zone" || choice == "Hide Danger") {
         showDanger = !showDanger;
         state = State::PlayerIdle;
@@ -1600,6 +1739,7 @@ void Game::update(float dt) {
     bool moved = cursorX != lastCursorX || cursorY != lastCursorY;
     bool menuMoved = state == State::Menu && lastMenuIndex >= 0 && menuIndex != lastMenuIndex;
     if (state == lastState && ((browsing && moved) || menuMoved)) audio.play(Sfx::Cursor);
+    if (state != lastState) onStateEntered();
     lastState = state;
     lastCursorX = cursorX;
     lastCursorY = cursorY;

@@ -16,7 +16,8 @@ constexpr int SCREEN_H = MAP_H * TILE + BAR_H;
 
 class Game {
 public:
-    Game(bool autoplay, int startChapter = 0);
+    // persist: resume from the save file if there is one, and keep it up to date while playing.
+    Game(bool autoplay, int startChapter = 0, bool persist = false);
     ~Game();
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
@@ -71,6 +72,14 @@ private:
     void startChapter();  // (re)starts the current chapter with the army in `roster`
     void advanceChapter();
     void spawnReinforcements();  // enemies due this turn enter the map
+    std::vector<Unit> survivors() const;  // the player's army as it carries into the next chapter
+
+    // Saving: the battle is saved whenever control returns to the player; between chapters, only the army.
+    void saveBattle() const;
+    void saveChapterStart(int chapterIndex, const std::vector<Unit>& army) const;
+    void writeSave(const std::string& text) const;
+    bool resume();  // false if there's no usable save
+    void onStateEntered();  // save at the right moments
     void loadSprites();
 
     // queries
@@ -187,6 +196,7 @@ private:
     std::vector<Unit> roster;  // surviving player army as of the start of the current chapter
     std::mt19937 rng;
     bool autoplay;
+    bool persist = false;
 
     State state = State::Banner;
     Team phase = Team::Player;

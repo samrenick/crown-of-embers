@@ -12,7 +12,7 @@
 //   --screenshot  save a PNG after N frames and exit
 //   --scale       initial window scale (default: as large as fits, in half steps up to 2x)
 //   --battle-shot with --screenshot: capture T seconds into the first battle scene instead of at a frame
-//   --chapter     start at chapter N (1-based) with the starting army
+//   --chapter     start at chapter N (1-based) with the starting army, ignoring (and not touching) the save
 //   --hide-panel  start with the side panel collapsed (Tab toggles it in game)
 int main(int argc, char** argv) {
     bool autoplay = false;
@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     int shotFrame = 60;
     float startScale = 0;  // 0 = pick from monitor size
     float battleShot = -1;
-    int chapter = 0;
+    int chapter = -1;  // -1: no --chapter given, so continue the saved campaign
     bool hidePanel = false;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--autoplay")) autoplay = true;
@@ -59,7 +59,9 @@ int main(int argc, char** argv) {
 
     {
         // Scoped so the Game (and its textures and sounds) is destroyed before the window closes.
-        Game game(autoplay, chapter);
+        // Only a normal launch reads and writes the save; test runs and --chapter leave it alone.
+        bool persist = !autoplay && !shotPath && chapter < 0;
+        Game game(autoplay, std::max(chapter, 0), persist);
         if (hidePanel) game.hidePanel();
         int frame = 0;
         int viewW = game.viewWidth();
