@@ -201,9 +201,12 @@ Level ashenCity() {
     u.push_back(make("Sellsword", "Sellsword", E, MT::Infantry, 3, 5, {23, 8, 0, 7, 7, 2, 5, 1},
                      none, kIronSword, 14, 6));
     lv.villages = {{15, 10, "Speedwing", 4, 2, "You came! Here, a feather from the old shrine. They say it quickens the step."}};
+    lv.joiners.push_back(make("Lyra", "Troubadour", Team::Player, MT::Cavalry, 3, 7, {19, 1, 6, 6, 9, 8, 3, 8},
+                              {55, 10, 45, 40, 55, 60, 15, 50}, kHeal, 0, 0));
     lv.intro = {
         {"", "Vargus's gold leads to Ashgate, a city emptied by fire. Its new master, Corvin, sells his blades to anyone."},
         {"Rowan", "Corvin answers to someone. Let's find out who."},
+        {"Lyra", "Lord Rowan! I rode from the abbey when I heard. Nia can't patch the whole army alone. Let me help."},
         {"Sable", "His men aren't all loyal, my lord. That one in the east with the steel sword was a soldier once. Try talking to him."},
     };
     u[0].bossTalk = {{"Corvin", "Vargus was a fool. I'm not. The man in the castle pays double for your head."}};
@@ -273,9 +276,12 @@ Level emberPeak() {
         {0, 8, "Seraph Robe", 0, 5, "The clans took everything but this robe. Wear it, and stand a little longer."},
         {14, 10, "Smith's Forge", -1, 2, "Skarde's men want my forge. I'd sooner it served you. Give that here."},
     };
+    lv.joiners.push_back(make("Quill", "Ranger", Team::Player, MT::Infantry, 5, 5, {22, 8, 0, 10, 9, 6, 4, 3},
+                              {70, 45, 5, 55, 50, 40, 20, 20}, kLongbow, 0, 0));
     lv.intro = {
         {"", "Corvin's coin bore the seal of an ember crown: the mark of Malrec, who calls himself king. His road runs over Ember Peak."},
         {"Pell", "Only wings can cross the summit. Their pegasi will try the same."},
+        {"Quill", "Then you'll want someone who can shoot them down from the ridge. Name's Quill. I know these trails."},
         {"Rowan", "Then the rest of us take the roads. The clans will go for the mountain villages first. Don't let them."},
     };
     u[0].bossTalk = {{"Skarde", "The king promised me this whole mountain. You'll make a fine cairn, little lord."}};
@@ -341,6 +347,14 @@ Level drownedFord() {
                      none, kIronSword, 3, 7, AIMode::Raider));
     u.push_back(make("Myrmidon", "Myrmidon", E, MT::Infantry, 6, 5, {24, 8, 0, 11, 12, 3, 4, 1},
                      none, kSteelSword, 11, 3, AIMode::InRange));
+    u.push_back(make("Bram", "Warrior", E, MT::Infantry, 7, 5, {32, 11, 0, 7, 8, 3, 6, 1},
+                     {90, 55, 0, 40, 40, 30, 25, 10}, kSteelAxe, 2, 6, AIMode::InRange));
+    u.back().recruitTalk = {
+        {"Rowan", "You're a woodcutter, not a soldier. Who put that axe in your hands?"},
+        {"Bram", "Ysolde's men. Said they'd burn the mill with my wife inside if I didn't."},
+        {"Rowan", "Then let's go take that mill back from them."},
+        {"Bram", "...Aye. I'll chop through anyone in the way."},
+    };
     lv.villages = {
         {0, 3, "Dracoshield", 6, 2, "A scale from the river wyrm, my grandmother said. It turns aside blades."},
         {14, 1, "Smith's Forge", -1, 3, "A flier, landing in my yard! Here, let me sharpen that for the fight ahead."},
@@ -531,8 +545,11 @@ Level hollowmere() {
     lv.villages = {
         {12, 8, "Spirit Dust", 2, 2, "The witch's lights never come this far. Take this dust; it glows when magic is near."},
     };
+    lv.joiners.push_back(make("Ash", "Falcon Knight", Team::Player, MT::Flier, 10, 8, {27, 9, 3, 12, 15, 8, 6, 10},
+                              {70, 45, 20, 50, 60, 45, 20, 45}, kSteelLance, 0, 0));
     lv.intro = {
         {"", "The castle road runs through Hollowmere, a drowned fen where Morwen, Malrec's witch, raises lights to drown travelers."},
+        {"Ash", "Pell! I got your letter. The Falcon Wing sends one rider, and it's me. Where do you want me?"},
         {"Pell", "The water's no trouble from the sky. The rest of you, stick to the boardwalks and the reeds."},
         {"Elsa", "That's dark magic in the air. Flux. It cuts through armor like it isn't there. Keep Garrick back."},
         {"Nia", "There's a boy among the shamans by the old fort. He looks more frightened than we are."},

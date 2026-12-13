@@ -28,6 +28,7 @@ struct Level {
     std::vector<Reinforcement> reinforcements;
     int surviveTurns = 0;  // > 0: also won by holding out through this many turns
     bool rout = false;     // won only by defeating every enemy, reinforcements included
+    std::vector<Unit> joiners;  // join the army when the chapter starts (once; matched by name)
 };
 
 constexpr int kChapterCount = 8;

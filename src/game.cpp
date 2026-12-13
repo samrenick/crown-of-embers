@@ -112,6 +112,9 @@ const char* battleCry(const Unit& u, int variant) {
         {"Wren", {"Like boar in the brush!", "Hold still!"}},
         {"Ozric", {"Mind the static!", "Thunder, old friend!"}},
         {"Dain", {"Champion of the March!", "Yield or fall!"}},
+        {"Quill", {"Nothing escapes my arrows!", "From the ridge!"}},
+        {"Bram", {"TIMBER!", "Like splitting logs!"}},
+        {"Ash", {"Falcon Wing, strike!", "On the wind!"}},
         {"Vargus", {"Kneel before your lord!"}},
         {"Corvin", {"Nothing personal.", "Your head's worth double!"}},
         {"Skarde", {"Into the cairn with you!"}},
@@ -360,6 +363,14 @@ void Game::loadSprites() {
         {"Sniper", "Archer", {{{60, 175, 125, 0.95f, 0.75f}, {0, 59, 190, 0.55f, 0.8f}}, 0.85f}},
         // violet robe -> fen green, teal lining -> tarnished bronze
         {"Shaman", "Mage", {{{245, 330, -165, 0.85f, 0.7f}, {140, 235, -150, 0.6f, 0.75f}}, 0.85f}},
+        // blue caparison and trim -> rose, steel and white brighter
+        {"Troubadour", "Cavalier", {{{180, 260, 115, 0.85f, 1.15f}}, 1.12f}},
+        // forest green -> autumn orange
+        {"Ranger", "Archer", {{{60, 175, -95, 1.1f, 1.05f}}, 1.0f}},
+        // grey iron -> cold blue steel, leathers -> moss
+        {"Warrior", "Brigand", {{{0, 60, 70, 0.9f, 1.1f}}, 1.9f, 205, 0.5f}},
+        // white pegasus -> pale jade, blue armor -> green
+        {"Falcon Knight", "Pegasus Knight", {{{180, 260, -95, 1.0f, 0.95f}}, 1.0f, 140, 0.22f}},
     };
     for (const auto& [cls, base, rc] : variants) {
         auto it = sprites.find(base);
@@ -540,6 +551,8 @@ void Game::startChapter() {
     rout = lv.rout;
     units.clear();
     units.insert(units.end(), lv.units.begin(), lv.units.end());
+    for (const Unit& j : lv.joiners)
+        if (std::none_of(roster.begin(), roster.end(), [&](const Unit& r) { return r.name == j.name; })) roster.push_back(j);
     // Deploy the army: the level's start tiles first, then (for recruits beyond them) the nearest open tiles.
     std::vector<Unit> army;
     for (size_t i = 0; i < roster.size(); ++i) {
