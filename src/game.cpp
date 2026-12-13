@@ -16,7 +16,6 @@ namespace {
 
 constexpr int MAP_PX_W = MAP_W * TILE;
 constexpr int MAP_PX_H = MAP_H * TILE;
-constexpr int MENU_ITEM_H = 30;
 constexpr int MENU_W = 130;
 
 constexpr Color kPanelBg{26, 28, 38, 255};
@@ -846,7 +845,7 @@ Rectangle Game::menuRect() const {
         ax = units[active].x;
         ay = units[active].y;
     }
-    float h = static_cast<float>(menu.size() * MENU_ITEM_H + 8);
+    float h = static_cast<float>(menu.size() * menuItemH() + 8);
     float x = ax < MAP_W / 2 ? (ax + 1) * TILE + 8.0f : ax * TILE - MENU_W - 8.0f;
     float y = std::clamp(ay * TILE - 4.0f, 4.0f, MAP_PX_H - h - 4.0f);
     return {x, y, static_cast<float>(MENU_W), h};
@@ -1404,6 +1403,11 @@ Game::Input Game::readInput() {
         in.mx = static_cast<int>(in.mouse.x) / TILE;
         in.my = static_cast<int>(in.mouse.y) / TILE;
     }
+    in.click = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    if (in.click && in.mouse.x >= 0 && in.mouse.y >= 0 && in.mouse.x < MAP_PX_W && in.mouse.y < MAP_PX_H) {
+        in.tapX = static_cast<int>(in.mouse.x) / TILE;
+        in.tapY = static_cast<int>(in.mouse.y) / TILE;
+    }
     return in;
 }
 
@@ -1411,6 +1415,10 @@ void Game::moveCursor(const Input& in) {
     if (in.mouseMoved) {
         cursorX = in.mx;
         cursorY = in.my;
+    }
+    if (in.tapX >= 0) {  // a tap lands where the finger is, even if it touched the same spot last time
+        cursorX = in.tapX;
+        cursorY = in.tapY;
     }
     cursorX = std::clamp(cursorX + in.dx, 0, map.w - 1);
     cursorY = std::clamp(cursorY + in.dy, 0, map.h - 1);
@@ -1449,7 +1457,12 @@ void Game::updatePlayerIdle(const Input& in) {
     if (inspect >= 0 && !units[inspect].alive) inspect = -1;
     if (in.cancel) inspect = -1;
     if (!in.confirm) return;
+    if (in.click && in.tapX < 0) return;  // a tap on the info strip
     int u = unitAt(cursorX, cursorY);
+    if (in.click && inspect >= 0 && (u < 0 || units[u].team != Team::Enemy)) {
+        inspect = -1;  // tapping away from an enemy's range just hides it
+        return;
+    }
     if (u >= 0 && units[u].team == Team::Player && !units[u].done) {
         selectUnit(u);
     } else if (u >= 0 && units[u].team == Team::Enemy) {
@@ -1463,6 +1476,7 @@ void Game::updatePlayerIdle(const Input& in) {
 }
 
 void Game::updateSelected(const Input& in) {
+    int prevX = cursorX, prevY = cursorY;
     moveCursor(in);
     if (in.lord) {
         cursorX = units[lordIndex()].x;
@@ -1478,7 +1492,10 @@ void Game::updateSelected(const Input& in) {
                : standable(active, reach, t) ? t
                                              : closestStandable(active, cursorX, cursorY);
     if (dest >= 0) path = pathTo(reach, dest);
-    if (in.cancel) {
+    bool offRange = in.click && (in.tapX < 0 || (!moveMask[t] && strikeTile < 0));
+    if (in.click && in.tapX < 0 && touchUI) return;  // a tap on the info strip
+    if (touchUI && in.click && strikeTile >= 0 && (prevX != cursorX || prevY != cursorY)) return;  // first tap: preview
+    if (in.cancel || offRange) {
         audio.play(Sfx::Cancel);
         cursorX = origX;
         cursorY = origY;
@@ -1506,11 +1523,11 @@ void Game::updateMenu(const Input& in) {
     Rectangle r = menuRect();
     bool mouseInMenu = CheckCollisionPointRec(in.mouse, r);
     if (mouseInMenu && in.mouseMoved) {
-        int hovered = static_cast<int>((in.mouse.y - r.y - 4) / MENU_ITEM_H);
+        int hovered = static_cast<int>((in.mouse.y - r.y - 4) / menuItemH());
         if (hovered >= 0 && hovered < n) menuIndex = hovered;
     }
 
-    if (in.cancel) {
+    if (in.cancel || (in.click && !mouseInMenu)) {
         audio.play(Sfx::Cancel);
         if (menuKind == MenuKind::Action) {
             // Undo the move and go back to choosing a destination.
@@ -1526,8 +1543,12 @@ void Game::updateMenu(const Input& in) {
         }
         return;
     }
-    // A left click outside the menu shouldn't pick whatever item happens to be highlighted.
-    if (!picked && (!in.confirm || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !mouseInMenu))) return;
+    if (!picked && !in.confirm) return;
+    if (in.click && mouseInMenu) {  // a tap picks the item under the finger, even without a hover first
+        int tapped = static_cast<int>((in.mouse.y - r.y - 4) / menuItemH());
+        if (tapped < 0 || tapped >= n) return;
+        menuIndex = tapped;
+    }
 
     const std::string& choice = menu[menuIndex];
     audio.play(Sfx::Select);
@@ -1571,6 +1592,7 @@ void Game::updateMenu(const Input& in) {
 
 void Game::updateTarget(const Input& in) {
     int n = static_cast<int>(targets.size());
+    int prevIndex = targetIndex;
     int step = in.dx + in.dy;
     if (step) targetIndex = (targetIndex + (step > 0 ? 1 : -1) + n) % n;
     // Targets are unit indices, except for Drop where they're tiles.
@@ -1581,9 +1603,16 @@ void Game::updateTarget(const Input& in) {
         for (int i = 0; i < n; ++i)
             if (tx(i) == in.mx && ty(i) == in.my) targetIndex = i;
     }
+    int tapped = -1;
+    if (in.click)
+        for (int i = 0; i < n; ++i)
+            if (tx(i) == in.tapX && ty(i) == in.tapY) tapped = i;
+    if (in.click && in.tapX < 0 && touchUI) return;  // a tap on the info strip
+    if (tapped >= 0) targetIndex = tapped;
     cursorX = tx(targetIndex);
     cursorY = ty(targetIndex);
-    if (in.cancel) {
+    if (in.click && tapped >= 0 && tapped != prevIndex) return;  // first tap picks the target, the next confirms
+    if (in.cancel || (in.click && tapped < 0)) {
         audio.play(Sfx::Cancel);
         cursorX = units[active].x;
         cursorY = units[active].y;
@@ -1632,7 +1661,10 @@ void Game::update(float dt) {
         in.pick = -1;
         in.endTurn = in.lord = in.danger = in.mouseMoved = false;
     }
-    if (in.togglePanel) {
+    if (in.togglePanel && touchUI) {
+        strip = !strip;
+        message = strip ? "" : "Tap Info again for the compact view";
+    } else if (in.togglePanel) {
         panelHidden = !panelHidden;
         message = panelHidden ? "Side panel: hidden (Tab to show)" : "Side panel: shown";
     }
@@ -2123,12 +2155,12 @@ void Game::drawMenu() const {
     DrawRectangleRounded(r, 0.15f, 6, {24, 30, 60, 235});
     DrawRectangleRoundedLinesEx(r, 0.15f, 6, 2, {180, 190, 230, 255});
     for (size_t i = 0; i < menu.size(); ++i) {
-        float y = r.y + 4 + i * MENU_ITEM_H;
+        float y = r.y + 4 + i * menuItemH();
         if (static_cast<int>(i) == menuIndex)
-            DrawRectangleRounded({r.x + 4, y, r.width - 8, MENU_ITEM_H - 2.0f}, 0.3f, 6, {80, 110, 200, 255});
-        DrawText(menu[i].c_str(), static_cast<int>(r.x + 14), static_cast<int>(y + 6), 18, kText);
+            DrawRectangleRounded({r.x + 4, y, r.width - 8, menuItemH() - 2.0f}, 0.3f, 6, {80, 110, 200, 255});
+        DrawText(menu[i].c_str(), static_cast<int>(r.x + 14), static_cast<int>(y + (menuItemH() - 18) / 2), 18, kText);
         if (i < 9) DrawText(TextFormat("%d", static_cast<int>(i) + 1), static_cast<int>(r.x + r.width - 22),
-                            static_cast<int>(y + 7), 16, kDim);
+                            static_cast<int>(y + (menuItemH() - 16) / 2), 16, kDim);
     }
 }
 
@@ -2203,7 +2235,7 @@ void Game::drawForecast(int x, int y) const {
     if (actionKind == ActionKind::Rescue) {
         DrawText("RESCUE", x, y, 18, {255, 220, 120, 255});
         DrawText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
-        DrawText("Carry them (Skl/Spd halved while carrying)", x, y + 64, 16, kDim);
+        DrawText("Carry them (Skl/Spd halved)", x, y + 64, 16, kDim);
         return;
     }
     const Unit& d = units[targets[targetIndex]];
@@ -2274,6 +2306,121 @@ void Game::drawPanel(int px) const {
     DrawText(TextFormat("Allies %d   Enemies %d", alivePlayers, aliveEnemies), x, MAP_PX_H - 30, 16, kDim);
 }
 
+// Word-wraps text into a column; returns the y below the last line.
+static int drawWrapped(const std::string& text, int x, int y, int maxW, int size, Color c, int maxLines = 99) {
+    std::string row, word;
+    int lines = 0;
+    auto flush = [&] {
+        if (lines++ < maxLines) DrawText(row.c_str(), x, y, size, c);
+        if (lines <= maxLines) y += size + 4;
+        row.clear();
+    };
+    for (size_t i = 0; i <= text.size(); ++i) {
+        if (i == text.size() || text[i] == ' ') {
+            std::string candidate = row.empty() ? word : row + " " + word;
+            if (MeasureText(candidate.c_str(), size) > maxW && !row.empty()) {
+                flush();
+                row = word;
+            } else {
+                row = candidate;
+            }
+            word.clear();
+        } else {
+            word += text[i];
+        }
+    }
+    if (!row.empty()) flush();
+    return y;
+}
+
+// Shrinks the font until the text fits the width (down to a floor), so names never spill out of the strip.
+static void drawFitted(const char* text, int x, int y, int maxW, int size, Color c) {
+    while (size > 12 && MeasureText(text, size) > maxW) --size;
+    DrawText(text, x, y, size, c);
+}
+
+void Game::drawStrip(int px) const {
+    DrawRectangle(px, 0, STRIP_W, MAP_PX_H, kPanelBg);
+    DrawLine(px, 0, px, MAP_PX_H, kPanelLine);
+    int x = px + 10, w = STRIP_W - 20, y = 10;
+
+    Color phaseColor = phase == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
+    if (surviveTurns > 0) DrawText(TextFormat("Turn %d/%d", turn, surviveTurns), x, y, 22, kText);
+    else DrawText(TextFormat("Turn %d", turn), x, y, 22, kText);
+    DrawText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x, y + 26, 16, phaseColor);
+    y = drawWrapped(objective, x, y + 50, w, 14, kDim, 3) + 6;
+
+    const TerrainInfo& ti = terrainInfo(map.at(cursorX, cursorY));
+    DrawRectangle(x - 4, y, w + 8, 44, {36, 40, 54, 255});
+    DrawRectangle(x + 2, y + 6, 14, 14, ti.color);
+    drawFitted(ti.name, x + 22, y + 4, w - 24, 16, kText);
+    DrawText(TextFormat("Def %d  Avo %d", ti.def, ti.avoid), x + 2, y + 25, 14, kDim);
+    y += 56;
+
+    int u = unitAt(cursorX, cursorY);
+    if (u < 0 && active >= 0) u = active;
+    if (state == State::Target && active >= 0) u = active;
+    if (u >= 0 && state != State::Combat) {
+        const Unit& un = units[u];
+        Color nameColor = un.team == Team::Player ? Color{130, 175, 255, 255} : Color{255, 130, 130, 255};
+        drawFitted(un.name.c_str(), x, y, w, 22, nameColor);
+        drawFitted(un.className.c_str(), x, y + 26, w, 14, kDim);
+        DrawText(un.team == Team::Player ? TextFormat("Lv %d  EXP %d", un.level, un.exp) : TextFormat("Lv %d", un.level),
+                 x, y + 44, 14, kDim);
+        DrawText(TextFormat("HP %d/%d", un.hp, un.stats.hp), x, y + 66, 18, kText);
+        drawHpBar(static_cast<float>(x), static_cast<float>(y + 88), static_cast<float>(w), 8, un.hp, un.stats.hp);
+        int sy = y + 104;
+        for (int i = 1; i < kStatCount; ++i) {
+            int col = (i - 1) % 2, row = (i - 1) / 2, sx = x + col * (w / 2 + 4);
+            DrawText(kStatNames[i], sx, sy + row * 19, 15, kDim);
+            DrawText(TextFormat("%d", un.stats.*kStatMembers[i]), sx + 34, sy + row * 19, 15, kText);
+        }
+        DrawText("Mov", x + w / 2 + 4, sy + 3 * 19, 15, kDim);
+        DrawText(TextFormat("%d", un.mov), x + w / 2 + 38, sy + 3 * 19, 15, kText);
+        int wy = sy + 4 * 19 + 6;
+        const Weapon& wp = un.weapon;
+        drawFitted(wp.name.c_str(), x, wy, w, 15, {240, 220, 150, 255});
+        if (wp.type == WeaponType::Staff) {
+            DrawText(TextFormat("Heals %d", un.stats.mag + 10), x, wy + 19, 14, kDim);
+        } else {
+            DrawText(TextFormat("Mt %d  Hit %d", wp.might, wp.hit), x, wy + 19, 14, kDim);
+            if (wp.minRange == wp.maxRange) DrawText(TextFormat("Rng %d  Crt %d", wp.minRange, wp.crit), x, wy + 37, 14, kDim);
+            else DrawText(TextFormat("Rng %d-%d  Crt %d", wp.minRange, wp.maxRange, wp.crit), x, wy + 37, 14, kDim);
+        }
+        if (un.carrying >= 0) drawFitted(TextFormat("Carrying %s", units[un.carrying].name.c_str()), x, wy + 57, w, 14, {140, 220, 255, 255});
+    }
+
+    // What a tap does right now, or the latest message, at the bottom.
+    const char* hint = "";
+    switch (state) {
+        case State::PlayerIdle: hint = inspect >= 0 ? "Tap anywhere to hide its range" : "Tap a unit to move it. Tap open ground for the menu."; break;
+        case State::Selected: hint = "Tap a blue tile to move, an enemy twice to attack. Tap away to cancel."; break;
+        case State::Menu: hint = "Tap outside to go back"; break;
+        case State::Target: hint = "Tap the target again to confirm. Tap away to go back."; break;
+        case State::Combat: hint = sceneActive ? "Hold to fast-forward" : ""; break;
+        default: break;
+    }
+    bool choosing = state == State::Selected || state == State::Menu || state == State::Target;
+    std::string text = choosing || message.empty() ? hint : message;
+    int lines = 0;  // bottom-aligned: measure first
+    {
+        std::string row, word;
+        for (size_t i = 0; i <= text.size(); ++i) {
+            if (i == text.size() || text[i] == ' ') {
+                std::string candidate = row.empty() ? word : row + " " + word;
+                if (MeasureText(candidate.c_str(), 14) > w && !row.empty()) { ++lines; row = word; }
+                else row = candidate;
+                word.clear();
+            } else {
+                word += text[i];
+            }
+        }
+        if (!row.empty()) ++lines;
+    }
+    lines = std::min(lines, 5);
+    drawWrapped(text, x, MAP_PX_H - 10 - lines * 18, w, 14, text == hint ? kDim : kText, 5);
+}
+
 void Game::drawBottomBar() const {
     int y = MAP_PX_H;
     DrawRectangle(0, y, viewWidth(), BAR_H, {18, 19, 26, 255});
@@ -2294,6 +2441,7 @@ void Game::drawBottomBar() const {
         case State::Defeat: help = "Z/Enter: retry chapter"; break;
         default: break;
     }
+    if (touchUI) help = "Tap Info for the compact view";  // no keyboard on the phone
     DrawText(help, 16, y + 10, 18, kDim);
     DrawText(message.c_str(), 16, y + 36, 18, kText);
 }
@@ -2660,19 +2808,29 @@ void Game::draw() const {
         drawCenterBanner("GAME OVER", {255, 90, 90, 255}, "Rowan has fallen...");
     }
 
-    if (!panelHidden) {
+    if (strip) drawStrip(MAP_PX_W);
+    if (strip && state == State::Target) {
+        // Phone layout: just the forecast, on a card over the side of the map away from the target.
+        int tx = cursorX, ty = cursorY;
+        float w = PANEL_W - 8.0f, h = actionKind == ActionKind::Attack ? 214.0f : 100.0f;
+        float x = tx >= MAP_W / 2 ? 8.0f : MAP_PX_W - w - 8;
+        float y = ty >= MAP_H / 2 ? 8.0f : MAP_PX_H - h - 8;
+        DrawRectangleRounded({x, y, w, h}, 0.06f, 6, Fade(kPanelBg, 0.96f));
+        DrawRectangleRoundedLinesEx({x, y, w, h}, 0.06f, 6, 2, {180, 190, 230, 255});
+        drawForecast(static_cast<int>(x + 12), static_cast<int>(y + 10));
+    } else if (!panelHidden && !strip) {
         drawPanel(MAP_PX_W);
-    } else if (state == State::Target) {
+    } else if (state == State::Target && !strip) {
         // Collapsed panel: float it over the half of the map away from the target so the forecast stays visible.
         int tx = units[targets[targetIndex]].x;
         drawPanel(tx >= MAP_W / 2 ? 0 : MAP_PX_W - PANEL_W);
     }
-    if (panelHidden && state == State::Combat && sceneActive) {
-        // The battle scene is laid out for the full screen width; shrink it to fit over the map.
-        float s = static_cast<float>(MAP_PX_W) / SCREEN_W;
+    if (viewWidth() < SCREEN_W && state == State::Combat && sceneActive) {
+        // The battle scene is laid out for the full screen width; shrink it to fit the narrower view.
+        float s = static_cast<float>(viewWidth()) / SCREEN_W;
         float vis = std::clamp(sceneT / 0.25f, 0.0f, 1.0f);  // same fade in/out as the scene itself
         if (strikeIndex >= strikes.size()) vis *= 1 - std::clamp((combatTimer - (kSceneOutro - 0.25f)) / 0.25f, 0.0f, 1.0f);
-        DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.85f * vis));
+        DrawRectangle(0, 0, viewWidth(), MAP_PX_H, Fade(BLACK, 0.85f * vis));
         rlPushMatrix();
         rlTranslatef(0, MAP_PX_H * (1 - s) / 2, 0);
         rlScalef(s, s, 1);
@@ -2683,7 +2841,7 @@ void Game::draw() const {
     }
     rlPopMatrix();
     drawDialogue();
-    drawBottomBar();
+    if (!strip) drawBottomBar();
     drawHelp();
 }
 
@@ -2796,8 +2954,8 @@ void Game::drawHelp() const {
     };
     int n = static_cast<int>(sizeof rows / sizeof rows[0]);
     float w = 560, h = 70.0f + n * 26;
-    Rectangle r{(viewWidth() - w) / 2, (SCREEN_H - h) / 2, w, h};
-    DrawRectangle(0, 0, viewWidth(), SCREEN_H, Fade(BLACK, 0.5f));
+    Rectangle r{(viewWidth() - w) / 2, (viewHeight() - h) / 2, w, h};
+    DrawRectangle(0, 0, viewWidth(), viewHeight(), Fade(BLACK, 0.5f));
     DrawRectangleRounded(r, 0.05f, 8, {24, 30, 60, 245});
     DrawRectangleRoundedLinesEx(r, 0.05f, 8, 2, {180, 190, 230, 255});
     drawTextCentered("CONTROLS", static_cast<int>(r.x + w / 2), static_cast<int>(r.y + 14), 24, {255, 220, 120, 255});

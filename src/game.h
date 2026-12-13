@@ -13,6 +13,7 @@ constexpr int MAP_W = 16, MAP_H = 11;
 constexpr int PANEL_W = 272, BAR_H = 64;
 constexpr int SCREEN_W = MAP_W * TILE + PANEL_W;
 constexpr int SCREEN_H = MAP_H * TILE + BAR_H;
+constexpr int STRIP_W = 136;  // the slim info strip of the phone layout
 
 class Game {
 public:
@@ -31,8 +32,12 @@ public:
     // Seconds into the current battle scene, or -1 when none is showing (used for debug screenshots).
     float battleClock() const { return sceneActive && state == State::Combat ? sceneT : -1; }
     // Width of the game's drawing area: the full screen, or just the map while the side panel is hidden.
-    int viewWidth() const { return panelHidden ? MAP_W * TILE : SCREEN_W; }
+    int viewWidth() const { return strip ? MAP_W * TILE + STRIP_W : panelHidden ? MAP_W * TILE : SCREEN_W; }
+    int viewHeight() const { return strip ? MAP_H * TILE : SCREEN_H; }
     void hidePanel() { panelHidden = true; }
+    // Phone layout: a slim strip beside the map instead of the panel and bottom bar, tap-oriented hints.
+    // Tab (the Info button) then switches between the strip and the full desktop layout.
+    void useTouchLayout() { touchUI = strip = true; }
 
 private:
     enum class State { Banner, PlayerIdle, Selected, Moving, Menu, Target, Combat, LevelUp, AITurn, Victory, Defeat, Dialogue };
@@ -55,6 +60,8 @@ private:
         bool lord = false;          // L / Home: jump the cursor to Rowan
         bool help = false;          // H / F1: show or hide the controls overlay
         bool mouseMoved = false;
+        bool click = false;          // left click / tap this frame
+        int tapX = -1, tapY = -1;    // map tile under the click (-1 when it landed off the map)
         int mx = -1, my = -1;  // hovered map tile
         Vector2 mouse{};
     };
@@ -94,6 +101,7 @@ private:
     void computeRanges(int ui, std::vector<char>& move, std::vector<char>& attack) const;
     std::vector<int> targetsFrom(int ui, int x, int y, ActionKind kind) const;
     Rectangle menuRect() const;
+    int menuItemH() const { return touchUI ? 40 : 30; }  // taller rows for fingers
     int bestAttackTile(int ui, int target) const;
     int closestStandable(int ui, int x, int y) const;
     std::vector<int> dropTiles(int ui) const;
@@ -148,6 +156,7 @@ private:
     void drawMenu() const;
     void drawCombatHud() const;
     void drawPanel(int px) const;
+    void drawStrip(int px) const;
     void drawUnitInfo(const Unit& u, int x, int y) const;
     void drawForecast(int x, int y) const;
     void drawBottomBar() const;
@@ -235,6 +244,8 @@ private:
 
     int pendingAttack = -1;  // enemy to attack as soon as the current player move finishes
     bool battleScenes = true;  // show the GBA-style battle screen for attacks
+    bool touchUI = false;      // phone build
+    bool strip = false;        // phone layout (see useTouchLayout)
     bool panelHidden = false;  // side panel collapsed; the forecast then overlays the map while targeting
     bool sceneActive = false;  // the current combat is using it
     float sceneT = 0;          // seconds since the battle scene opened

@@ -24,6 +24,7 @@ Debug flags:
 - `./build/fe --screenshot out.png --frames 120` — saves a PNG after N frames
 - `./build/fe --scale 1.5` — opens the window at a given scale
 - `./build/fe --chapter 2` — starts at a given chapter with the starting army
+- `./build/fe --touch` — the phone layout (what the web build uses): a slim info strip instead of the side panel and bottom bar
 - `./build/fe --autoplay --screenshot out.png --battle-shot 1.2` — saves a PNG 1.2s into the first battle scene
 
 ## Controls
@@ -47,6 +48,8 @@ Debug flags:
 | Hold Z | Hold A | Fast-forward a battle scene |
 
 The window opens as large as your screen allows and can be resized; the game scales to fit.
+
+**On a phone** (the WebAssembly build), the map fills the screen height with a slim info strip beside it, and the Info button switches to the full panel. Tap a unit, then tap a blue tile to move or an enemy twice (preview, then attack). Tapping anywhere outside the range, a menu, or the targets backs out a step.
 
 While moving a unit, pick an enemy in range to walk to the best tile and attack it in one go. Select an enemy to preview its movement and attack range. Select an empty tile to open the map menu (End Turn).
 

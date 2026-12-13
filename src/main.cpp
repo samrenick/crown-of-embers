@@ -23,6 +23,11 @@ int main(int argc, char** argv) {
     float battleShot = -1;
     int chapter = -1;  // -1: no --chapter given, so continue the saved campaign
     bool hidePanel = false;
+#ifdef __EMSCRIPTEN__
+    bool touch = true;  // the web build is played on a phone
+#else
+    bool touch = false;
+#endif
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--autoplay")) autoplay = true;
         else if (!std::strcmp(argv[i], "--speed") && i + 1 < argc) speed = std::strtof(argv[++i], nullptr);
@@ -31,6 +36,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--scale") && i + 1 < argc) startScale = std::strtof(argv[++i], nullptr);
         else if (!std::strcmp(argv[i], "--battle-shot") && i + 1 < argc) battleShot = std::strtof(argv[++i], nullptr);
         else if (!std::strcmp(argv[i], "--hide-panel")) hidePanel = true;
+        else if (!std::strcmp(argv[i], "--touch")) touch = true;  // phone layout and tap behaviour
         else if (!std::strcmp(argv[i], "--chapter") && i + 1 < argc) chapter = std::atoi(argv[++i]) - 1;
     }
 
@@ -42,6 +48,7 @@ int main(int argc, char** argv) {
     SetWindowMinSize(MAP_W * TILE / 2, SCREEN_H / 2);
 
     // Open as large as the monitor comfortably allows. Screenshots default to 1x so they stay comparable.
+#ifndef __EMSCRIPTEN__  // in a browser the page sizes the canvas
     int monitor = GetCurrentMonitor();
     int mw = GetMonitorWidth(monitor), mh = GetMonitorHeight(monitor);
     if (startScale <= 0) {
@@ -53,6 +60,7 @@ int main(int argc, char** argv) {
         SetWindowSize(w, h);
         SetWindowPosition(std::max(0, (mw - w) / 2), std::max(0, (mh - h) / 2));
     }
+#endif
 
     // Test runs (autoplay, screenshots) stay silent.
     if (!autoplay && !shotPath) InitAudioDevice();
@@ -63,8 +71,13 @@ int main(int argc, char** argv) {
         bool persist = !autoplay && !shotPath && chapter < 0;
         Game game(autoplay, std::max(chapter, 0), persist);
         if (hidePanel) game.hidePanel();
+        if (touch) game.useTouchLayout();
         int frame = 0;
-        int viewW = game.viewWidth();
+        int viewW = game.viewWidth(), viewH = game.viewHeight();
+        if (viewW != SCREEN_W || viewH != SCREEN_H) {
+            float s = GetScreenWidth() / static_cast<float>(SCREEN_W);
+            SetWindowSize(static_cast<int>(viewW * s), static_cast<int>(viewH * s));
+        }
         while (!WindowShouldClose()) {
             float dt = GetFrameTime();
             if (dt > 0.05f) dt = 0.05f;
@@ -76,19 +89,20 @@ int main(int argc, char** argv) {
             if (toggle) ToggleBorderlessWindowed();
 
             // Hiding/showing the side panel changes the view width; in a window, resize to match at the same scale.
-            if (game.viewWidth() != viewW) {
-                float s = std::min(GetScreenWidth() / static_cast<float>(viewW), GetScreenHeight() / static_cast<float>(SCREEN_H));
+            if (game.viewWidth() != viewW || game.viewHeight() != viewH) {
+                float s = std::min(GetScreenWidth() / static_cast<float>(viewW), GetScreenHeight() / static_cast<float>(viewH));
                 viewW = game.viewWidth();
+                viewH = game.viewHeight();
                 if (!IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) && !IsWindowFullscreen() && !IsWindowMaximized())
-                    SetWindowSize(static_cast<int>(viewW * s), GetScreenHeight());
+                    SetWindowSize(static_cast<int>(viewW * s), static_cast<int>(viewH * s));
             }
 
-            // The game draws in fixed viewW x SCREEN_H coordinates; scale that to fit the window and
+            // The game draws in fixed viewW x viewH coordinates; scale that to fit the window and
             // letterbox the rest. Mouse input is mapped back into game coordinates.
             float scale = std::min(GetScreenWidth() / static_cast<float>(viewW),
-                                   GetScreenHeight() / static_cast<float>(SCREEN_H));
+                                   GetScreenHeight() / static_cast<float>(viewH));
             float ox = std::floor((GetScreenWidth() - viewW * scale) / 2);
-            float oy = std::floor((GetScreenHeight() - SCREEN_H * scale) / 2);
+            float oy = std::floor((GetScreenHeight() - viewH * scale) / 2);
             SetMouseOffset(static_cast<int>(-ox), static_cast<int>(-oy));
             SetMouseScale(1 / scale, 1 / scale);
 
@@ -100,7 +114,7 @@ int main(int argc, char** argv) {
             game.draw();
             rlPopMatrix();
             // Mask the letterbox so nothing drawn outside the view (e.g. battle-scene hills) shows in the bars.
-            int vx1 = static_cast<int>(ox + viewW * scale), vy1 = static_cast<int>(oy + SCREEN_H * scale);
+            int vx1 = static_cast<int>(ox + viewW * scale), vy1 = static_cast<int>(oy + viewH * scale);
             DrawRectangle(0, 0, static_cast<int>(ox), GetScreenHeight(), BLACK);
             DrawRectangle(vx1, 0, GetScreenWidth() - vx1, GetScreenHeight(), BLACK);
             DrawRectangle(0, 0, GetScreenWidth(), static_cast<int>(oy), BLACK);
