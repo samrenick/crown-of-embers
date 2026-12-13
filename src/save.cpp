@@ -105,6 +105,15 @@ bool readUnits(std::istream& in, std::vector<Unit>& units) {
                   (in >> u.x >> u.y >> u.done >> u.alive >> u.isLord >> u.isBoss) && readEnum(in, u.ai) &&
                   (in >> u.carrying >> u.carriedBy) && readLines(in, u.recruitTalk) && readLines(in, u.bossTalk);
         if (!ok) return false;
+        // Sable was buffed after saves existed. Her old growths mark a save from before that: raise her
+        // stats by the change in bases, take the new growths, and sharpen the daggers (keeping any reforge).
+        if (u.name == "Sable" && u.team == Team::Player && u.growths.str == 35 && u.growths.def == 15) {
+            u.stats.hp += 3;
+            if (u.hp > 0) u.hp += 3;
+            u.stats.str += 1; u.stats.skl += 1; u.stats.spd += 1; u.stats.lck += 1; u.stats.def += 1;
+            u.growths = {75, 45, 5, 60, 70, 55, 25, 25};
+            if (w.name == "Twin Daggers") { w.might += 2; w.crit += 5; }
+        }
         u.drawX = static_cast<float>(u.x);
         u.drawY = static_cast<float>(u.y);
     }

@@ -17,7 +17,7 @@ const Weapon kHandAxe    {"Hand Axe",     WT::Axe,   7,  60, 0,  12, 1, 2};
 const Weapon kIronBow    {"Iron Bow",     WT::Bow,   6,  85, 0,  5,  2, 2, bit(MT::Flier)};
 const Weapon kFire       {"Fire",         WT::Tome,  5,  90, 0,  4,  1, 2};
 const Weapon kElfire     {"Elfire",       WT::Tome,  8,  85, 0,  6,  1, 2};
-const Weapon kTwinDaggers{"Twin Daggers", WT::Sword, 4,  95, 15, 2,  1, 1};
+const Weapon kTwinDaggers{"Twin Daggers", WT::Sword, 6,  95, 20, 2,  1, 1};
 const Weapon kSilverLance{"Silver Lance", WT::Lance, 13, 75, 0,  10, 1, 1};
 const Weapon kKillerAxe  {"Killer Axe",   WT::Axe,   10, 65, 30, 11, 1, 1};
 const Weapon kLongbow    {"Longbow",      WT::Bow,   5,  70, 0,  9,  2, 3, bit(MT::Flier)};
@@ -64,8 +64,8 @@ std::vector<Unit> startingRoster() {
                      {70, 45, 10, 50, 65, 50, 20, 40}, kIronLance, 0, 0));
     u.push_back(make("Nia", "Cleric", P, MT::Infantry, 1, 5, {15, 0, 5, 4, 6, 8, 1, 7},
                      {50, 5, 50, 30, 45, 60, 10, 50}, kHeal, 0, 0));
-    u.push_back(make("Sable", "Thief", P, MT::Infantry, 2, 6, {17, 5, 0, 10, 12, 6, 3, 2},
-                     {65, 35, 5, 55, 65, 50, 15, 25}, kTwinDaggers, 0, 0));
+    u.push_back(make("Sable", "Thief", P, MT::Infantry, 2, 6, {20, 6, 0, 11, 13, 7, 4, 2},
+                     {75, 45, 5, 60, 70, 55, 25, 25}, kTwinDaggers, 0, 0));
     return u;
 }
 
