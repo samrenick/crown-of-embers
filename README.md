@@ -64,13 +64,15 @@ While moving a unit, pick an enemy in range to walk to the best tile and attack 
 7. **The Outer Walls**: a moat with three bridges, three gates held by bronze Wardens, and Snipers (Longbow, range 2-3) on the towers. **Rout the enemy**: every last soldier must fall, including the garrison that sallies out mid-battle.
 8. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
 
+The Swordmaster, Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
+
 New enemy classes (Berserker, Warden, Sniper, Shaman) are palette swaps built in code from existing sprite art (see `loadSprites` in `src/game.cpp`), so they share the base classes' animations.
 
 Each chapter opens with a short scene, and bosses have something to say the first time you cross blades with them (Z advances, X skips).
 
 **Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
 
-**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army.
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7).
 
 **Saving:** progress saves automatically, every time control comes back to you during your turn. Quit whenever you like and the next launch picks up on the same turn, right where you left off. Between chapters, only the army is kept. Losing a chapter means you restart it, even after quitting. To start over, open the map menu (Z on an empty tile, or P) and choose **New Game**, then **Start Over**. The save lives in `~/Library/Application Support/Crown of Embers/save.txt` on macOS (`%APPDATA%\Crown of Embers\save.txt` on Windows, `~/.local/share/crown-of-embers/save.txt` on Linux). Runs with `--chapter`, `--autoplay` or `--screenshot` never read or write it.
 

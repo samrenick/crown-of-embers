@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Wizard Pack
+cell 167 136 66 136
+idle 6
+walk 8
+attack 8 7
+hurt 4
+death 7

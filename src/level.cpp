@@ -23,6 +23,11 @@ const Weapon kKillerAxe  {"Killer Axe",   WT::Axe,   10, 65, 30, 11, 1, 1};
 const Weapon kLongbow    {"Longbow",      WT::Bow,   5,  70, 0,  9,  2, 3, bit(MT::Flier)};
 const Weapon kFlux       {"Flux",         WT::Tome,  7,  80, 0,  8,  1, 2};
 const Weapon kHeal       {"Heal",         WT::Staff, 0,  0,  0,  2,  1, 1};
+const Weapon kWoDao      {"Wo Dao",       WT::Sword, 6,  85, 25, 4,  1, 1};
+const Weapon kSpear      {"Spear",        WT::Lance, 7,  75, 5,  9,  1, 2};
+const Weapon kThunder    {"Thunder",      WT::Tome,  8,  80, 10, 6,  1, 2};
+const Weapon kSilverSword{"Silver Sword", WT::Sword, 12, 80, 0,  8,  1, 1};
+const Weapon kKillingEdge{"Killing Edge", WT::Sword, 9,  75, 30, 7,  1, 1};
 
 Unit make(const char* name, const char* cls, Team team, MT mt, int level, int mov,
           Stats stats, Stats growths, const Weapon& w, int x, int y, AIMode ai = AIMode::Charge) {
@@ -115,6 +120,14 @@ Level borderFields() {
                      none, kFire, 12, 5, AIMode::InRange));
     u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 2, 5, {22, 7, 0, 3, 5, 0, 3, 0},
                      none, kIronAxe, 14, 8, AIMode::Raider));
+    u.push_back(make("Rin", "Swordmaster", E, MT::Infantry, 3, 6, {21, 6, 0, 11, 13, 5, 4, 1},
+                     {70, 40, 5, 60, 65, 40, 20, 20}, kWoDao, 6, 4, AIMode::InRange));
+    u.back().recruitTalk = {
+        {"Rowan", "You don't move like a brigand. What are you doing in Vargus's pay?"},
+        {"Rin", "Eating. A blade from the far coast finds little work here."},
+        {"Rowan", "Then work for us. The March needs that blade more than Vargus does."},
+        {"Rin", "...Very well. Show me who to cut."},
+    };
     lv.villages = {
         {1, 5, "Energy Ring", 1, 2, "Thank the stars! Take this ring, it was my son's. May it lend you strength."},
         {9, 10, "Smith's Forge", -1, 2, "Raiders took my boy's sword, but not my hammer. Let me hone that blade."},
@@ -183,6 +196,10 @@ Level ashenCity() {
                      none, kIronAxe, 14, 5, AIMode::Raider));
     u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 2, 5, {22, 7, 0, 3, 5, 0, 3, 0},
                      none, kIronAxe, 9, 9));
+    u.push_back(make("Sellsword", "Sellsword", E, MT::Infantry, 3, 5, {23, 8, 0, 7, 7, 2, 5, 1},
+                     none, kIronSword, 1, 1));
+    u.push_back(make("Sellsword", "Sellsword", E, MT::Infantry, 3, 5, {23, 8, 0, 7, 7, 2, 5, 1},
+                     none, kIronSword, 14, 6));
     lv.villages = {{15, 10, "Speedwing", 4, 2, "You came! Here, a feather from the old shrine. They say it quickens the step."}};
     lv.intro = {
         {"", "Vargus's gold leads to Ashgate, a city emptied by fire. Its new master, Corvin, sells his blades to anyone."},
@@ -244,6 +261,14 @@ Level emberPeak() {
                      none, kIronAxe, 3, 5, AIMode::Raider));
     u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 4, 5, {25, 8, 0, 4, 6, 0, 3, 0},
                      none, kIronAxe, 13, 5, AIMode::Raider));
+    u.push_back(make("Wren", "Huntress", E, MT::Infantry, 5, 6, {23, 8, 0, 8, 10, 5, 5, 3},
+                     {75, 45, 5, 50, 55, 40, 25, 25}, kSpear, 1, 4, AIMode::InRange));
+    u.back().recruitTalk = {
+        {"Rowan", "You're no clanswoman. Why hunt for Skarde?"},
+        {"Wren", "He holds my village's hunting grounds. Fight him and we starve."},
+        {"Rowan", "Then help us end him, and the mountain is yours again."},
+        {"Wren", "...Fair trade. My spear's yours, lord."},
+    };
     lv.villages = {
         {0, 8, "Seraph Robe", 0, 5, "The clans took everything but this robe. Wear it, and stand a little longer."},
         {14, 10, "Smith's Forge", -1, 2, "Skarde's men want my forge. I'd sooner it served you. Give that here."},
@@ -314,6 +339,8 @@ Level drownedFord() {
                      none, kIronAxe, 10, 7));
     u.push_back(make("Thief", "Thief", E, MT::Infantry, 4, 6, {19, 5, 0, 9, 11, 3, 3, 1},
                      none, kIronSword, 3, 7, AIMode::Raider));
+    u.push_back(make("Myrmidon", "Myrmidon", E, MT::Infantry, 6, 5, {24, 8, 0, 11, 12, 3, 4, 1},
+                     none, kSteelSword, 11, 3, AIMode::InRange));
     lv.villages = {
         {0, 3, "Dracoshield", 6, 2, "A scale from the river wyrm, my grandmother said. It turns aside blades."},
         {14, 1, "Smith's Forge", -1, 3, "A flier, landing in my yard! Here, let me sharpen that for the fight ahead."},
@@ -402,6 +429,18 @@ Level burningGranary() {
                  none, kSteelLance, 15, 5));
     wave(7, make("Mercenary", "Mercenary", E, MT::Infantry, 7, 5, {26, 9, 0, 10, 10, 2, 5, 1},
                  none, kSteelSword, 0, 5));
+    u.push_back(make("Pyromancer", "Pyromancer", E, MT::Infantry, 7, 5, {24, 0, 10, 7, 7, 1, 3, 7},
+                     none, kElfire, 12, 3, AIMode::InRange));
+    u.push_back(make("Pyromancer", "Pyromancer", E, MT::Infantry, 7, 5, {24, 0, 10, 7, 7, 1, 3, 7},
+                     none, kElfire, 4, 3, AIMode::InRange));
+    u.push_back(make("Ozric", "Sage", E, MT::Infantry, 8, 5, {25, 0, 10, 10, 9, 5, 4, 9},
+                     {60, 5, 60, 50, 45, 40, 15, 50}, kThunder, 2, 9, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Rowan", "Old man, you're casting lightning, not fire. You're not one of Malrec's burners."},
+        {"Ozric", "They took my students and promised to give them back if I behaved. I am behaving."},
+        {"Rowan", "Malrec keeps no promises. Come with us and we'll find them."},
+        {"Ozric", "...Bah. Fine. If I'm to be a traitor, I'll be a useful one."},
+    };
     lv.villages = {
         {4, 2, "Goddess Icon", 5, 3, "My husband's icon. He'd want it to watch over someone brave. Go, quickly!"},
         {12, 2, "Talisman", 7, 3, "This charm kept the fever from our house. Perhaps it will keep Malrec's fire from yours."},
@@ -485,6 +524,10 @@ Level hollowmere() {
                  none, kJavelin, 0, 0));
     wave(5, make("Shaman", "Shaman", E, MT::Infantry, 7, 5, {22, 0, 9, 8, 7, 1, 3, 8},
                  none, kFlux, 15, 0, AIMode::InRange));
+    u.push_back(make("Necromancer", "Necromancer", E, MT::Infantry, 10, 5, {28, 0, 12, 9, 8, 2, 4, 10},
+                     none, kFlux, 14, 0, AIMode::InRange));
+    u.push_back(make("Ronin", "Ronin", E, MT::Infantry, 10, 5, {29, 11, 0, 13, 13, 4, 6, 2},
+                     none, kKillingEdge, 13, 2, AIMode::InRange));
     lv.villages = {
         {12, 8, "Spirit Dust", 2, 2, "The witch's lights never come this far. Take this dust; it glows when magic is near."},
     };
@@ -568,6 +611,16 @@ Level outerWalls() {
                  none, kJavelin, 1, 0));
     wave(5, make("Dark Flier", "Dark Flier", E, MT::Flier, 8, 7, {24, 9, 0, 10, 13, 3, 6, 8},
                  none, kIronLance, 14, 0));
+    u.push_back(make("Dain", "Hero", E, MT::Infantry, 12, 5, {34, 13, 0, 14, 13, 6, 10, 4},
+                     {85, 50, 5, 50, 45, 35, 35, 20}, kSilverSword, 7, 4, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Rowan", "Dain? The champion of the March tourneys, fighting for Malrec?"},
+        {"Dain", "My lord's family sits in his dungeon. Every gate I hold buys them a day."},
+        {"Rowan", "Then hold nothing. We'll open those dungeons ourselves."},
+        {"Dain", "...If you're lying, boy, I'll kill you myself. Lead on."},
+    };
+    u.push_back(make("Myrmidon", "Myrmidon", E, MT::Infantry, 12, 5, {30, 11, 0, 15, 16, 4, 7, 3},
+                     none, kKillingEdge, 2, 5));
     lv.intro = {
         {"", "Past the fen, Malrec's castle rises behind a moat and a ring of towers. Captain Dorne has never lost the wall."},
         {"Tobin", "Snipers on both towers. Longbows: they'll reach us from three tiles off. Pell, keep clear of them."},
@@ -638,6 +691,10 @@ Level emberThrone() {
                      none, kSteelAxe, 1, 8));
     u.push_back(make("Brigand", "Brigand", E, MT::Infantry, 6, 5, {27, 10, 0, 5, 6, 0, 4, 0},
                      none, kSteelAxe, 14, 8));
+    u.push_back(make("Necromancer", "Necromancer", E, MT::Infantry, 14, 5, {32, 0, 14, 11, 9, 3, 6, 12},
+                     none, kFlux, 13, 1, AIMode::InRange));
+    u.push_back(make("Ronin", "Ronin", E, MT::Infantry, 14, 5, {33, 13, 0, 15, 15, 5, 8, 3},
+                     none, kKillingEdge, 3, 1, AIMode::InRange));
     lv.intro = {
         {"", "The outer walls are breached. Malrec's castle stands open above the ruins of the March, and the last of his guard waits inside."},
         {"Rowan", "Everyone who fell to get us here, this is for them. Forward!"},

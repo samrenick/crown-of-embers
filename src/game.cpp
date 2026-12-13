@@ -108,6 +108,10 @@ const char* battleCry(const Unit& u, int variant) {
         {"Hale", {"Now THIS is worth the pay!", "Sellsword's honor!"}},
         {"Kael", {"My lance points true now!", "Charge!"}},
         {"Sera", {"For my family!", "I won't fall here!"}},
+        {"Rin", {"One cut is enough.", "Steel, sing!"}},
+        {"Wren", {"Like boar in the brush!", "Hold still!"}},
+        {"Ozric", {"Mind the static!", "Thunder, old friend!"}},
+        {"Dain", {"Champion of the March!", "Yield or fall!"}},
         {"Vargus", {"Kneel before your lord!"}},
         {"Corvin", {"Nothing personal.", "Your head's worth double!"}},
         {"Skarde", {"Into the cairn with you!"}},
@@ -277,6 +281,10 @@ void Game::loadSprites() {
         {"Cavalier", "cavalier", false}, {"Mage", "mage", false},     {"Lord", "lord", true},
         {"Pegasus Knight", "pegasus", false}, {"General", "general", false}, {"Brigand", "brigand", false},
         {"Mercenary", "mercenary", false}, {"Soldier", "soldier", false}, {"Thief", "thief", false},
+        // Free CC0 packs by LuizMelo (see CREDITS.md), imported with tools/import_strips.py.
+        {"Swordmaster", "swordmaster", false}, {"Huntress", "huntress", false}, {"Sage", "sage", false},
+        {"Hero", "hero", false}, {"Myrmidon", "myrmidon", false}, {"Pyromancer", "pyromancer", false},
+        {"Necromancer", "necromancer", false}, {"Ronin", "ronin", false}, {"Sellsword", "sellsword", false},
     };
     for (const auto& [cls, name, facesLeft] : files) {
         // Prefer an animation atlas (<name>_anim.png + .txt layout); fall back to a single still.
