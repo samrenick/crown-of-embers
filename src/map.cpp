@@ -13,6 +13,12 @@ static const TerrainInfo kTerrain[] = {
     {"Peak",     3, 40, 0,  {124, 116, 110, 255}},
     {"Village",  0, 10, 0,  {118, 170, 82, 255}},
     {"Village",  0, 10, 0,  {118, 170, 82, 255}},  // already visited: gates closed
+    {"Floor",    0, 0,  0,  {92, 90, 104, 255}},
+    {"Glowcaps", 1, 20, 0,  {72, 76, 100, 255}},
+    {"Ash",      0, 0,  0,  {104, 92, 90, 255}},
+    {"Lava",     0, 0,  0,  {214, 84, 30, 255}},
+    {"Stairs",   0, 10, 0,  {92, 90, 104, 255}},
+    {"Portal",   0, 0,  0,  {60, 30, 90, 255}},
 };
 
 // Columns: Infantry, Armored, Cavalry, Flier
@@ -29,6 +35,12 @@ static const int kMoveCost[][4] = {
     {-1, -1, -1, 2},  // Peak: only fliers can cross
     {1, 1, 1, 1},     // Village
     {1, 1, 1, 1},     // Visited
+    {1, 1, 1, 1},     // Floor
+    {2, 2, 3, 1},     // Glowcaps
+    {1, 1, 1, 1},     // Ash
+    {-1, -1, -1, 1},  // Lava
+    {1, 1, 1, 1},     // Stairs
+    {1, 1, 1, 1},     // Portal
 };
 
 const TerrainInfo& terrainInfo(Terrain t) { return kTerrain[static_cast<int>(t)]; }
@@ -54,6 +66,12 @@ Map Map::fromStrings(const std::vector<std::string>& rows) {
                 case 'r': m.tiles.push_back(Terrain::Rubble); break;
                 case '^': m.tiles.push_back(Terrain::Peak); break;
                 case 'V': m.tiles.push_back(Terrain::Village); break;
+                case ',': m.tiles.push_back(Terrain::Floor); break;
+                case 'g': m.tiles.push_back(Terrain::Glowcap); break;
+                case 'a': m.tiles.push_back(Terrain::Ash); break;
+                case 'l': m.tiles.push_back(Terrain::Lava); break;
+                case 's': m.tiles.push_back(Terrain::Stairs); break;
+                case 'P': m.tiles.push_back(Terrain::Portal); break;
                 default:  m.tiles.push_back(Terrain::Plain); break;
             }
         }

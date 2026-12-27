@@ -1,0 +1,8 @@
+# built by tools/import_strips.py from Medieval Warrior Pack
+cell 310 248 129 248
+size 0.76
+idle 6
+walk 8
+attack 4 2
+hurt 3
+death 8

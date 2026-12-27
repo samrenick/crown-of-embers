@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Flying eye
+cell 168 123 81 99
+idle 8
+walk 8
+attack 8 1
+hurt 4
+death 4

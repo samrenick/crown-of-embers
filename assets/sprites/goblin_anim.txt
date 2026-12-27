@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Goblin
+cell 264 138 130 138
+idle 4
+walk 8
+attack 8 6
+hurt 4
+death 4

@@ -1,6 +1,7 @@
 #include "game.h"
 #include "assets.h"
 #include "save.h"
+#include "story.h"
 #include "rlgl.h"
 #include <algorithm>
 #include <climits>
@@ -11,12 +12,36 @@
 #include <queue>
 #include <sstream>
 #include <tuple>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 namespace {
 
+// All text goes through these: the UI font when it loaded, else raylib's built-in pixel font. The
+// built-in one is hard to read at phone size. kTextScale evens out how large the two look.
+Font gFont{};
+bool gHaveFont = false;
+constexpr float kTextScale = 1.16f;
+
+Font uiFont() { return gHaveFont ? gFont : GetFontDefault(); }
+
+int uiMeasure(const char* text, int size) {
+    if (!gHaveFont) return MeasureText(text, size);
+    return static_cast<int>(std::ceil(MeasureTextEx(gFont, text, size * kTextScale, 0).x));
+}
+
+void uiText(const char* text, int x, int y, int size, Color c) {
+    if (!gHaveFont) {
+        DrawText(text, x, y, size, c);
+        return;
+    }
+    DrawTextEx(gFont, text, {static_cast<float>(x), y - size * 0.12f}, size * kTextScale, 0, c);
+}
+
 constexpr int MAP_PX_W = MAP_W * TILE;
 constexpr int MAP_PX_H = MAP_H * TILE;
-constexpr int MENU_W = 130;
+constexpr int MENU_W = 176;
 
 constexpr Color kPanelBg{26, 28, 38, 255};
 constexpr Color kPanelLine{60, 64, 84, 255};
@@ -64,8 +89,9 @@ void fillTri(Vector2 a, Vector2 b, Vector2 c, Color col) {
 
 // Text with a thick outline, optionally tilted (degrees), centred on `pos`.
 void outlinedText(const char* text, Vector2 pos, float size, float rot, Color fill, Color outline, float thick = 3) {
-    Font f = GetFontDefault();
-    float spacing = size / 10;
+    Font f = uiFont();
+    float spacing = gHaveFont ? 0 : size / 10;
+    if (gHaveFont) size *= kTextScale;
     Vector2 m = MeasureTextEx(f, text, size, spacing);
     Vector2 origin{m.x / 2, m.y / 2};
     for (int k = 0; k < 8; ++k) {
@@ -123,6 +149,21 @@ const char* battleCry(const Unit& u, int variant) {
         {"Brannoc", {"Let it all burn!"}},
         {"Morwen", {"Drown in the dark!", "Your soul is mine!"}},
         {"Dorne", {"The wall does not fall!"}},
+        {"Aldric", {"For every day down there!", "The old man has teeth!"}},
+        {"Jory", {"Lock-up time!", "I'm not scared of you!"}},
+        {"Grub", {"SIR GRUB!", "Is stabbing time!"}},
+        {"Tavik", {"Two hundred and seven.", "I choose this one."}},
+        {"Sylvi", {"Two hundred years of aim.", "The door is shut."}},
+        {"Vesper", {"Class dismissed!", "I was ALWAYS good at this!"}},
+        {"Nia", {"I said, sit DOWN!"}},
+        {"Lyra", {"Out of the way, please!"}},
+        {"Voss", {"Back in your cell!"}},
+        {"Skrag", {"Skrag SMASH warm ones!"}},
+        {"Veyra", {"Burn for him!", "Come and be warm, dear."}},
+        {"Ommat", {"BE STILL.", "WE SEE YOU."}},
+        {"Blink", {"...!!!", "!!!!!!"}},
+        {"Aurex", {"I am still your king!", "It will not come OFF!"}},
+        {"Cindermaw", {"W A R M", "M O R E"}},
         {"Malrec", {"Burn to ash, little lord!", "Behold the ember crown!"}},
     };
     auto it = named.find(u.name);
@@ -188,8 +229,67 @@ bool pressed(int key) { return IsKeyPressed(key) || IsKeyPressedRepeat(key); }
 int manhattan(int x0, int y0, int x1, int y1) { return std::abs(x0 - x1) + std::abs(y0 - y1); }
 Vector2 tileCenter(float x, float y) { return {x * TILE + TILE / 2.0f, y * TILE + TILE / 2.0f}; }
 
+// Each chapter's setting: its own ground, trees, water and stone, something growing or lying about, and weather.
+enum class Deco { Craters, Flowers, Cinders, Snow, Reeds, Wheat, Heath, Marble, None };
+enum class Weather { None, Petals, Ashfall, Snowfall, Rain, Smoke, Mist, Embers, Spores, Dust };
+struct Theme {
+    Color ground, detail, forest, tree, water, ripple, wall, mortar, road;
+    Deco deco;
+    Weather weather;
+    bool bare = false;  // trees are charred trunks rather than leafy
+};
+const Theme& themeOf(int chapter) {
+    static const Theme themes[] = {
+        // 1 Border Fields: spring
+        {{124, 178, 84, 255}, {98, 150, 68, 255}, {92, 152, 74, 255}, {40, 100, 48, 255}, {70, 130, 200, 255}, {150, 196, 240, 255},
+         {104, 104, 116, 255}, {74, 74, 86, 255}, {176, 156, 120, 255}, Deco::Flowers, Weather::Petals},
+        // 2 Ashen City: soot and scorched brick
+        {{126, 118, 112, 255}, {98, 90, 86, 255}, {108, 98, 92, 255}, {44, 38, 38, 255}, {70, 88, 104, 255}, {112, 132, 148, 255},
+         {112, 78, 68, 255}, {72, 48, 44, 255}, {160, 154, 146, 255}, Deco::Cinders, Weather::Ashfall, true},
+        // 3 Ember Peak: snow
+        {{222, 230, 240, 255}, {188, 202, 222, 255}, {204, 216, 230, 255}, {46, 92, 86, 255}, {120, 176, 214, 255}, {210, 236, 250, 255},
+         {112, 122, 144, 255}, {76, 84, 106, 255}, {166, 158, 156, 255}, Deco::Snow, Weather::Snowfall},
+        // 4 Drowned Ford: autumn, in the rain
+        {{168, 156, 84, 255}, {136, 122, 62, 255}, {150, 124, 66, 255}, {190, 92, 40, 255}, {62, 100, 124, 255}, {126, 162, 180, 255},
+         {98, 92, 86, 255}, {66, 60, 58, 255}, {140, 112, 80, 255}, Deco::Heath, Weather::Rain},
+        // 5 Burning Granary: ripe wheat under smoke
+        {{216, 182, 88, 255}, {182, 142, 54, 255}, {176, 160, 76, 255}, {94, 112, 44, 255}, {70, 124, 180, 255}, {140, 184, 226, 255},
+         {142, 112, 84, 255}, {98, 74, 56, 255}, {150, 116, 80, 255}, Deco::Wheat, Weather::Smoke},
+        // 6 Hollowmere: peat and black water
+        {{86, 112, 90, 255}, {64, 90, 72, 255}, {66, 94, 78, 255}, {30, 62, 56, 255}, {34, 58, 66, 255}, {74, 116, 112, 255},
+         {80, 86, 84, 255}, {52, 58, 58, 255}, {122, 100, 74, 255}, Deco::Reeds, Weather::Mist},
+        // 7 Outer Walls: heather moor at dusk
+        {{134, 116, 138, 255}, {162, 104, 164, 255}, {112, 98, 122, 255}, {62, 58, 88, 255}, {50, 62, 104, 255}, {104, 118, 170, 255},
+         {86, 88, 112, 255}, {56, 58, 80, 255}, {152, 144, 150, 255}, Deco::Heath, Weather::None},
+        // 8 Ember Throne: checkered marble and a red carpet
+        {{150, 144, 158, 255}, {130, 124, 140, 255}, {110, 122, 110, 255}, {38, 84, 60, 255}, {70, 124, 180, 255}, {140, 184, 226, 255},
+         {74, 58, 74, 255}, {48, 36, 50, 255}, {152, 38, 48, 255}, Deco::Marble, Weather::Embers},
+        // 9 Vaults: dank stone
+        {{92, 90, 104, 255}, {70, 68, 82, 255}, {72, 76, 100, 255}, {40, 60, 60, 255}, {36, 66, 78, 255}, {76, 126, 134, 255},
+         {58, 56, 72, 255}, {36, 34, 48, 255}, {116, 110, 118, 255}, Deco::None, Weather::None},
+        // 10 Warrens: teal glow
+        {{66, 80, 92, 255}, {50, 62, 74, 255}, {56, 74, 96, 255}, {40, 60, 60, 255}, {28, 96, 112, 255}, {100, 220, 216, 255},
+         {44, 48, 64, 255}, {28, 30, 44, 255}, {110, 104, 96, 255}, Deco::None, Weather::Spores},
+        // 11 Ash Road
+        {{104, 92, 90, 255}, {78, 68, 68, 255}, {88, 78, 78, 255}, {40, 32, 34, 255}, {60, 60, 80, 255}, {120, 120, 150, 255},
+         {72, 58, 60, 255}, {46, 36, 40, 255}, {138, 118, 108, 255}, Deco::Cinders, Weather::Ashfall, true},
+        // 12 The Red World
+        {{196, 104, 66, 255}, {158, 78, 50, 255}, {166, 88, 60, 255}, {90, 44, 40, 255}, {60, 60, 80, 255}, {120, 120, 150, 255},
+         {58, 40, 72, 255}, {34, 22, 46, 255}, {146, 112, 128, 255}, Deco::Craters, Weather::Dust},
+        // 13 Heart of the Mountain: black glass over fire
+        {{74, 54, 64, 255}, {54, 38, 48, 255}, {72, 76, 100, 255}, {40, 32, 34, 255}, {60, 60, 80, 255}, {120, 120, 150, 255},
+         {58, 36, 48, 255}, {36, 20, 32, 255}, {138, 118, 108, 255}, Deco::None, Weather::Embers},
+    };
+    return themes[std::clamp(chapter, 0, 12)];
+}
+
+Color shadeOf(Color c, float k) {
+    return {static_cast<unsigned char>(std::min(255.0f, c.r * k)), static_cast<unsigned char>(std::min(255.0f, c.g * k)),
+            static_cast<unsigned char>(std::min(255.0f, c.b * k)), c.a};
+}
+
 void drawTextCentered(const char* text, int cx, int y, int size, Color c) {
-    DrawText(text, cx - MeasureText(text, size) / 2, y, size, c);
+    uiText(text, cx - uiMeasure(text, size) / 2, y, size, c);
 }
 
 void drawHpBar(float x, float y, float w, float h, int hp, int maxHp) {
@@ -221,6 +321,7 @@ Game::Game(bool autoplay, int startChapter, bool persist)
     : rng(std::random_device{}()), autoplay(autoplay), persist(persist) {
     loadSprites();
     loadArt();
+    if (persist) loadSettings();
     if (!persist || !resume()) newCampaign(startChapter);
 }
 
@@ -232,9 +333,18 @@ Game::~Game() {
     for (auto& [name, layers] : backdrops)
         for (auto& t : layers) UnloadTexture(t);
     if (fireballFrames) UnloadTexture(fireball);
+    if (gHaveFont) UnloadFont(gFont);
+    gHaveFont = false;
 }
 
 void Game::loadArt() {
+    std::string ttf = findAsset("fonts/Lato-Bold.ttf");
+    if (!ttf.empty()) {
+        gFont = LoadFontEx(ttf.c_str(), 72, nullptr, 0);
+        gHaveFont = IsFontValid(gFont);
+        GenTextureMipmaps(&gFont.texture);  // drawn anywhere from 14 to 80px
+        SetTextureFilter(gFont.texture, TEXTURE_FILTER_TRILINEAR);
+    }
     for (const char* name : {"forest", "mountains"}) {
         std::vector<Texture2D> layers;
         for (int i = 1;; ++i) {
@@ -288,6 +398,10 @@ void Game::loadSprites() {
         {"Swordmaster", "swordmaster", false}, {"Huntress", "huntress", false}, {"Sage", "sage", false},
         {"Hero", "hero", false}, {"Myrmidon", "myrmidon", false}, {"Pyromancer", "pyromancer", false},
         {"Necromancer", "necromancer", false}, {"Ronin", "ronin", false}, {"Sellsword", "sellsword", false},
+        {"Skeleton", "skeleton", false}, {"Goblin", "goblin", false}, {"Gazer", "eye", false},
+        {"Sporeling", "mushroom", false}, {"Fire Worm", "fireworm", false}, {"Sentinel", "sentinel", false},
+        {"Blademaster", "blademaster", false}, {"First King", "king", false}, {"Cinder Queen", "king2", false},
+        {"Crusader", "crusader", false}, {"Duelist", "captain", false}, {"Warlock", "warlock", false},
     };
     for (const auto& [cls, name, facesLeft] : files) {
         // Prefer an animation atlas (<name>_anim.png + .txt layout); fall back to a single still.
@@ -295,17 +409,18 @@ void Game::loadSprites() {
         std::string png = findAsset("sprites/" + std::string(name) + (meta.empty() ? ".png" : "_anim.png"));
         if (png.empty()) continue;
         Sprite sp;
-        sp.tex = LoadTexture(png.c_str());
+        Image art = LoadImage(png.c_str());
+        sp.tex = LoadTextureFromImage(art);
         sp.facesLeft = meta.empty() && facesLeft;  // facesLeft describes the still; atlases are built facing right
         GenTextureMipmaps(&sp.tex);
         SetTextureFilter(sp.tex, TEXTURE_FILTER_TRILINEAR);
-        sp.battleTex = LoadTexture(png.c_str());
+        sp.battleTex = LoadTextureFromImage(art);
         SetTextureFilter(sp.battleTex, TEXTURE_FILTER_POINT);
         sp.cellW = sp.tex.width;
         sp.cellH = sp.feetY = sp.tex.height;
         sp.anchorX = sp.tex.width / 2;
         if (!meta.empty()) {
-            // Format: "cell <w> <h> <anchorX> <feetY>", optional "scale <battleScale>", then one line per atlas row:
+            // Format: "cell <w> <h> <anchorX> <feetY>", optional "scale <battleScale>" and "size <scale>", then one line per atlas row:
             // "<anim> <frames> [hitFrame] [@col,col,...]". The @ list picks which columns play (hitFrame indexes
             // into it). A leading '-' on the name skips that row.
             std::ifstream in(meta);
@@ -319,6 +434,8 @@ void Game::loadSprites() {
                     ls >> sp.cellW >> sp.cellH >> sp.anchorX >> sp.feetY;
                 } else if (key == "scale") {
                     ls >> sp.battleScale;
+                } else if (key == "size") {
+                    ls >> sp.size;
                 } else if (key[0] == '-') {
                     ++row;
                 } else {
@@ -338,6 +455,13 @@ void Game::loadSprites() {
                 }
             }
         }
+        auto idle = sp.anims.find("idle");
+        Rectangle cell{0, idle == sp.anims.end() ? 0.0f : static_cast<float>(idle->second.row * sp.cellH), static_cast<float>(sp.cellW), static_cast<float>(sp.cellH)};
+        Image first = ImageFromImage(art, cell);
+        Rectangle seen = GetImageAlphaBorder(first, 0.3f);
+        if (seen.height > 0) sp.tall = sp.feetY - seen.y;
+        UnloadImage(first);
+        UnloadImage(art);
         sp.png = png;
         sprites[cls] = sp;
     }
@@ -347,6 +471,7 @@ void Game::loadSprites() {
         const char* cls;
         const char* base;
         Recolor rc;
+        float size = 1;
     };
     const Variant variants[] = {
         // purple robe -> crimson, teal lining -> near-black
@@ -371,11 +496,22 @@ void Game::loadSprites() {
         {"Warrior", "Brigand", {{{0, 60, 70, 0.9f, 1.1f}}, 1.9f, 205, 0.5f}},
         // white pegasus -> pale jade, blue armor -> green
         {"Falcon Knight", "Pegasus Knight", {{{180, 260, -95, 1.0f, 0.95f}}, 1.0f, 140, 0.22f}},
+        // green goblin -> rust red, and half again as big
+        {"Goblin Chief", "Goblin", {{{50, 170, -85, 1.2f, 1.1f}}, 1.0f}, 1.4f},
+        {"Slinger", "Goblin", {{{50, 170, 110, 0.7f, 1.0f}}, 1.0f}},
+        // things of the red world: a violet many-times-larger eye, a small blue friendly one, pale caps and sand-coloured worms
+        {"Watcher", "Gazer", {{{0, 60, 255, 1.3f, 1.35f}}, 1.0f}, 1.65f},
+        {"Blinkling", "Gazer", {{{0, 60, 185, 1.1f, 2.1f}}, 1.0f}, 0.78f},
+        {"Dustcap", "Sporeling", {{{330, 360, 235, 0.9f, 1.6f}, {0, 60, 215, 0.8f, 1.0f}}, 1.0f}},
+        {"Sand Worm", "Fire Worm", {{{330, 360, 40, 0.7f, 1.3f}, {0, 60, 14, 0.7f, 1.1f}, {61, 90, -30, 0.7f, 1.1f}}, 1.0f}},
+        // the thing in the crown: hotter, and enormous
+        {"Great Worm", "Fire Worm", {{{330, 360, 25, 1.1f, 1.35f}, {0, 7, 18, 1.1f, 1.35f}, {43, 90, -45, 1.2f, 1.0f}}, 1.0f}, 1.7f},
     };
-    for (const auto& [cls, base, rc] : variants) {
+    for (const auto& [cls, base, rc, size] : variants) {
         auto it = sprites.find(base);
         if (it == sprites.end() || it->second.png.empty()) continue;
         Sprite sp = it->second;
+        sp.size *= size;
         Image img = recolorImage(sp.png.c_str(), rc);
         sp.tex = LoadTextureFromImage(img);
         GenTextureMipmaps(&sp.tex);
@@ -388,8 +524,9 @@ void Game::loadSprites() {
 }
 
 void Game::newCampaign(int startChapter) {
-    roster = startingRoster();
     chapter = std::clamp(startChapter, 0, kChapterCount - 1);
+    roster = companionsBefore(chapter);  // for chapter 1, just the starting eight
+    catchUp(roster, chapter);
     this->startChapter();
 }
 
@@ -405,7 +542,43 @@ std::vector<Unit> Game::survivors() const {
         s.carrying = s.carriedBy = -1;
         next.push_back(s);
     }
-    return next;
+    // Whoever sat this one out keeps their place; new recruits go to the end.
+    std::vector<Unit> all;
+    for (const Unit& r : roster) {
+        auto it = std::find_if(next.begin(), next.end(), [&](const Unit& u) { return u.name == r.name; });
+        if (it == next.end()) {
+            all.push_back(r);
+        } else {
+            all.push_back(*it);
+            next.erase(it);
+        }
+    }
+    all.insert(all.end(), next.begin(), next.end());
+    return all;
+}
+
+bool Game::inArmy(const std::string& name) const {
+    auto has = [&](const std::vector<Unit>& us) {
+        return std::any_of(us.begin(), us.end(), [&](const Unit& u) { return u.team == Team::Player && u.name == name; });
+    };
+    return has(roster) || has(units);
+}
+
+std::vector<Line> Game::withCast(std::vector<Line> lines) const {
+    static const std::vector<Unit> companions = companionsBefore(kChapterCount);
+    lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const Line& l) {
+        bool companion = std::any_of(companions.begin(), companions.end(), [&](const Unit& u) { return u.name == l.speaker; });
+        return companion && !inArmy(l.speaker);
+    }), lines.end());
+    return lines;
+}
+
+std::string Game::classOf(const std::string& name) const {
+    if (name.empty()) return "";
+    for (const auto* group : {&units, &roster})
+        for (const Unit& u : *group)
+            if (u.name == name) return u.className;
+    return storyClass(name);
 }
 
 void Game::advanceChapter() {
@@ -433,13 +606,35 @@ void Game::writeSave(const std::string& text) const {
     }
     // Replace in one step, so a crash never leaves half a save (std::filesystem's rename overwrites on Windows too).
     std::filesystem::rename(tmp, path, ec);
+#ifdef __EMSCRIPTEN__
+    // Write it through to the phone's storage now, so being swiped away a moment later loses nothing.
+    EM_ASM({ try { FS.syncfs(false, function() {}); } catch (e) {} });
+#endif
+}
+
+void Game::saveSettings() const {
+    if (!persist) return;
+    std::string path = (std::filesystem::path(savePath()).parent_path() / "settings.txt").string();
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    std::ofstream(path) << battleScenes << ' ' << gameSpeed << ' ' << audio.muted() << '\n';
+}
+
+void Game::loadSettings() {
+    std::ifstream in((std::filesystem::path(savePath()).parent_path() / "settings.txt").string());
+    bool scenes = true, muted = false;
+    int speed = 1;
+    if (!(in >> scenes >> speed >> muted)) return;
+    battleScenes = scenes;
+    gameSpeed = std::clamp(speed, 1, 3);
+    if (muted != audio.muted()) audio.toggleMute();
 }
 
 void Game::saveChapterStart(int chapterIndex, const std::vector<Unit>& army) const {
     std::ostringstream out;
     out << "COE1\n" << chapterIndex << '\n';
     writeUnits(out, army);
-    out << "0\n";
+    out << "0\n" << cleared << '\n';
     writeSave(out.str());
 }
 
@@ -453,6 +648,7 @@ void Game::saveBattle() const {
     for (const Village& v : villages) out << v.x << ' ' << v.y << ' ';
     out << '\n';
     writeUnits(out, units);
+    out << cleared << '\n';  // last, so saves from before the ending existed still read
     writeSave(out.str());
 }
 
@@ -467,7 +663,14 @@ bool Game::resume() {
     if (!inBattle) {
         chapter = savedChapter;
         roster = savedRoster;
-        startChapter();
+        if (!(in >> cleared)) cleared = false;
+        if (cleared) {  // finished: choose where to go from here
+            state = State::Chapters;
+            chapterPick = -1;
+            audio.startTheme();
+        } else {
+            startChapter();
+        }
         return true;
     }
 
@@ -477,7 +680,7 @@ bool Game::resume() {
     std::vector<Terrain> tiles(w * h);
     for (Terrain& t : tiles) {
         int v = -1;
-        if (!(in >> v) || v < 0 || v > static_cast<int>(Terrain::Visited)) return false;
+        if (!(in >> v) || v < 0 || v > static_cast<int>(Terrain::Portal)) return false;
         t = static_cast<Terrain>(v);
     }
     size_t villageCount = 0;
@@ -493,6 +696,7 @@ bool Game::resume() {
     if (!readUnits(in, savedUnits) || savedUnits.empty()) return false;
     bool hasLord = std::any_of(savedUnits.begin(), savedUnits.end(), [](const Unit& u) { return u.isLord; });
     if (!hasLord) return false;
+    if (!(in >> cleared)) cleared = false;
 
     // Everything checks out: rebuild the chapter as it was.
     chapter = savedChapter;
@@ -503,8 +707,15 @@ bool Game::resume() {
     chapterName = lv.name;
     surviveTurns = lv.surviveTurns;
     rout = lv.rout;
+    escape = lv.escape;
+    moveBonus = lv.moveBonus;
     villages = standing;
     units = savedUnits;
+    finalForm = lv.finalForm;
+    riseTalk = lv.riseTalk;
+    for (const Unit& u : units)
+        if (!finalForm.empty() && u.name == finalForm.front().name) finalForm.clear();
+    if (!lv.finalForm.empty() && finalForm.empty()) objective = "Defeat Cindermaw";
     turn = savedTurn;
     // Reinforcements for turn N come in on turn N's enemy phase, which hasn't happened yet.
     reinforcements.clear();
@@ -534,7 +745,7 @@ void Game::onStateEntered() {
         saveBattle();
     } else if (state == State::Victory) {
         if (chapter + 1 < kChapterCount) saveChapterStart(chapter + 1, survivors());
-        else saveChapterStart(0, startingRoster());  // the campaign is won: next time, a fresh start
+        else saveChapterStart(chapter, survivors());  // the army is kept; the ending marks it cleared
     } else if (state == State::Defeat) {
         saveChapterStart(chapter, roster);  // losing restarts the chapter, even after quitting
     }
@@ -542,21 +753,80 @@ void Game::onStateEntered() {
 
 void Game::startChapter() {
     Level lv = makeLevel(chapter);
-    map = lv.map;
-    objective = lv.objective;
     chapterName = lv.name;
+    objective = lv.objective;
+    deployMax = lv.deployMax;
+    stage = Stage::Map;
+    std::set<std::string> fresh;  // joining now: they're in the opening scene, so they deploy by default
+    for (const Unit& j : lv.joiners) {
+        if (std::any_of(roster.begin(), roster.end(), [&](const Unit& r) { return r.name == j.name; })) continue;
+        roster.push_back(j);
+        fresh.insert(j.name);
+    }
+    if (chapter >= kArmoryChapter) openArmory(roster);
+    int n = static_cast<int>(roster.size());
+    if (lv.deployMax <= 0 || n <= lv.deployMax) {
+        prepPick.assign(n, 1);
+        deployChapter();
+        return;
+    }
+    // Suggest a party: Rowan, whoever just joined, then the strongest. A retry keeps the last choice.
+    if (static_cast<int>(prepPick.size()) != n || pickedCount() > lv.deployMax || !fresh.empty()) {
+        std::vector<int> order(n);
+        for (int i = 0; i < n; ++i) order[i] = i;
+        auto rank = [&](int i) { return roster[i].isLord ? 1000 : fresh.count(roster[i].name) ? 500 : roster[i].level; };
+        std::stable_sort(order.begin(), order.end(), [&](int x, int y) { return rank(x) > rank(y); });
+        prepPick.assign(n, 0);
+        for (int k = 0; k < lv.deployMax; ++k) prepPick[order[k]] = 1;
+        // Always bring a healer if there is one.
+        auto heals = [&](int i) { return roster[i].weapon.type == WeaponType::Staff; };
+        int healer = -1;
+        bool have = false;
+        for (int i = 0; i < n; ++i) {
+            if (heals(i) && prepPick[i]) have = true;
+            if (heals(i) && healer < 0) healer = i;
+        }
+        if (!have && healer >= 0) {
+            prepPick[order[lv.deployMax - 1]] = 0;
+            prepPick[healer] = 1;
+        }
+    }
+    prepIndex = 0;
+    if (autoplay) {
+        deployChapter();
+        return;
+    }
+    units.clear();
+    audio.startTheme();
+    screenT = 0;
+    state = State::Prep;
+}
+
+int Game::pickedCount() const { return static_cast<int>(std::count(prepPick.begin(), prepPick.end(), 1)); }
+
+void Game::deployChapter() {
+    Level lv = makeLevel(chapter);
+    map = lv.map;
     villages = lv.villages;
     reinforcements = lv.reinforcements;
     surviveTurns = lv.surviveTurns;
     rout = lv.rout;
+    escape = lv.escape;
+    moveBonus = lv.moveBonus;
+    finalForm = lv.finalForm;
+    riseTalk = lv.riseTalk;
+    rivalsMet.clear();
     units.clear();
-    units.insert(units.end(), lv.units.begin(), lv.units.end());
-    for (const Unit& j : lv.joiners)
-        if (std::none_of(roster.begin(), roster.end(), [&](const Unit& r) { return r.name == j.name; })) roster.push_back(j);
+    for (const Unit& u : lv.units)  // someone already recruited (replaying a chapter) isn't there to meet again
+        if (u.recruitTalk.empty() || !std::any_of(roster.begin(), roster.end(), [&](const Unit& r) { return r.name == u.name; }))
+            units.push_back(u);
     // Deploy the army: the level's start tiles first, then (for recruits beyond them) the nearest open tiles.
     std::vector<Unit> army;
-    for (size_t i = 0; i < roster.size(); ++i) {
-        Unit u = roster[i];
+    for (size_t r = 0; r < roster.size(); ++r) {
+        if (r < prepPick.size() && !prepPick[r]) continue;
+        size_t i = army.size();
+        Unit u = roster[r];
+        if (autoplay && u.isLord) u.ai = AIMode::Hold;  // a computer-run Rowan shouldn't lead the charge
         if (i < lv.starts.size()) {
             u.x = lv.starts[i].first;
             u.y = lv.starts[i].second;
@@ -596,14 +866,85 @@ void Game::startChapter() {
     cursorX = units[lord].x;
     cursorY = units[lord].y;
     beginPhase(Team::Player);
-    if (!lv.intro.empty()) say(lv.intro, [this] { state = State::Banner; });
+    if (!lv.intro.empty()) say(withCast(lv.intro), [this] { state = State::Banner; });
+}
+
+// ---------------------------------------------------------------------------
+// Between chapters: last words, camp, chapter select, and the ending
+// ---------------------------------------------------------------------------
+
+void Game::afterVictory() {
+    std::vector<Line> outro = withCast(makeLevel(chapter).outro);
+    if (chapter + 1 == kChapterCount) {
+        startEnding();
+        return;
+    }
+    say(outro, [this] { playCamp(chapter, [this] { advanceChapter(); }); });
+}
+
+void Game::playCamp(int afterChapter, std::function<void()> then) {
+    // Queue the talks back to front, each one leading into the next.
+    std::vector<CampScene> scenes = campScenes(afterChapter);
+    std::function<void()> next = std::move(then);
+    for (auto it = scenes.rbegin(); it != scenes.rend(); ++it) {
+        if (!std::all_of(it->needs.begin(), it->needs.end(), [&](const std::string& n) { return inArmy(n); })) continue;
+        next = [this, lines = it->lines, next] { say(withCast(lines), next, Stage::Camp); };
+    }
+    next();
+}
+
+void Game::startEnding() {
+    visionSeen = false;
+    say(crownTalk(), [this] { offerCrown(); }, Stage::Ember);
+}
+
+void Game::offerCrown() {
+    if (autoplay) return;
+    stage = Stage::Ember;
+    choiceIndex = -1;
+    screenT = 0;
+    state = State::Choice;
+}
+
+void Game::debugEnding() {
+    roster = companionsBefore(kChapterCount);
+    units.clear();
+    chapter = kChapterCount - 1;
+    startEnding();
+}
+
+void Game::debugCamp(int afterChapter) {
+    roster = companionsBefore(kChapterCount);
+    units.clear();
+    chapter = afterChapter;
+    playCamp(afterChapter, [this] { state = State::Chapters; });
+}
+
+void Game::debugMap() {
+    if (state == State::Prep) deployChapter();
+    dialogue.clear();
+    state = State::PlayerIdle;
+}
+
+void Game::playChapter(int index) {
+    // Everyone who could have joined by then comes along, and anyone behind catches up. Nobody loses levels.
+    if (!units.empty()) roster = survivors();
+    for (const Unit& c : companionsBefore(index))
+        if (!inArmy(c.name)) roster.push_back(c);
+    catchUp(roster, index);
+    units.clear();
+    prepPick.clear();
+    chapter = index;
+    saveChapterStart(chapter, roster);
+    startChapter();
 }
 
 // ---------------------------------------------------------------------------
 // Dialogue, villages and recruiting
 // ---------------------------------------------------------------------------
 
-void Game::say(std::vector<Line> lines, std::function<void()> then) {
+void Game::say(std::vector<Line> lines, std::function<void()> then, Stage where) {
+    stage = where;
     if (lines.empty()) {
         if (then) then();
         return;
@@ -694,8 +1035,12 @@ Game::Reach Game::computeReach(int ui, int maxCost) const {
         pq.pop();
         if (c > r.cost[t]) continue;
         int tx = t % map.w, ty = t / map.w;
-        for (const auto& d : dirs) {
-            int nx = tx + d[0], ny = ty + d[1];
+        std::vector<std::pair<int, int>> nexts;
+        for (const auto& d : dirs) nexts.push_back({tx + d[0], ty + d[1]});
+        if (map.tiles[t] == Terrain::Portal)  // from any portal, one step reaches all the others
+            for (int o = 0; o < n; ++o)
+                if (o != t && map.tiles[o] == Terrain::Portal) nexts.push_back({o % map.w, o / map.w});
+        for (auto [nx, ny] : nexts) {
             if (!map.inBounds(nx, ny)) continue;
             int step = moveCost(map.at(nx, ny), u.moveType);
             if (step < 0) continue;
@@ -733,7 +1078,7 @@ void Game::computeRanges(int ui, std::vector<char>& move, std::vector<char>& att
     int n = map.w * map.h;
     move.assign(n, 0);
     attack.assign(n, 0);
-    Reach r = computeReach(ui, u.ai == AIMode::Hold && u.team == Team::Enemy ? 0 : u.mov);
+    Reach r = computeReach(ui, u.ai == AIMode::Hold && u.team == Team::Enemy ? 0 : movOf(u));
     const Weapon& w = u.weapon;
     for (int t = 0; t < n; ++t) {
         if (r.cost[t] < 0) continue;
@@ -914,6 +1259,26 @@ void Game::beginPhase(Team t) {
     state = State::Banner;
 }
 
+void Game::placeEnemy(Unit u) {
+    int best = INT_MAX, bx = -1, by = -1;
+    for (int y = 0; y < map.h; ++y)
+        for (int x = 0; x < map.w; ++x) {
+            int d = manhattan(x, y, u.x, u.y);
+            if (d < best && unitAt(x, y) < 0 && moveCost(map.at(x, y), u.moveType) > 0) {
+                best = d;
+                bx = x;
+                by = y;
+            }
+        }
+    if (bx < 0) return;
+    u.x = bx;
+    u.y = by;
+    u.drawX = static_cast<float>(bx);
+    u.drawY = static_cast<float>(by);
+    units.push_back(u);
+    addPopup(bx, by, "!", {255, 120, 120, 255});
+}
+
 void Game::spawnReinforcements() {
     bool arrived = false;
     for (auto it = reinforcements.begin(); it != reinforcements.end();) {
@@ -921,27 +1286,10 @@ void Game::spawnReinforcements() {
             ++it;
             continue;
         }
-        // Enter at the planned tile, or the nearest open one the unit can stand on if it's taken.
         Unit u = it->unit;
         it = reinforcements.erase(it);
-        int best = INT_MAX, bx = -1, by = -1;
-        for (int y = 0; y < map.h; ++y)
-            for (int x = 0; x < map.w; ++x) {
-                int d = manhattan(x, y, u.x, u.y);
-                if (d < best && unitAt(x, y) < 0 && moveCost(map.at(x, y), u.moveType) > 0) {
-                    best = d;
-                    bx = x;
-                    by = y;
-                }
-            }
-        if (bx < 0) continue;
-        u.x = bx;
-        u.y = by;
-        u.drawX = static_cast<float>(bx);
-        u.drawY = static_cast<float>(by);
         u.done = true;  // they march in this phase and fight from the next
-        units.push_back(u);
-        addPopup(bx, by, "!", {255, 120, 120, 255});
+        placeEnemy(u);
         arrived = true;
     }
     if (arrived) message = "Enemy reinforcements have arrived!";
@@ -949,7 +1297,23 @@ void Game::spawnReinforcements() {
 
 void Game::afterAction() {
     active = -1;
-    bool bossDead = !rout && std::any_of(units.begin(), units.end(), [](const Unit& u) { return u.isBoss && !u.alive; });
+    bool lordAlive = units[lordIndex()].alive;
+    bool bossFell = std::any_of(units.begin(), units.end(), [](const Unit& u) { return u.isBoss && !u.alive; });
+    if (bossFell && !finalForm.empty() && lordAlive) {  // not over yet
+        std::vector<Unit> risen = std::move(finalForm);
+        finalForm.clear();
+        for (Unit u : risen) {
+            u.done = phase == Team::Enemy;
+            placeEnemy(u);
+        }
+        objective = "Defeat " + risen.front().name;
+        addShake(0.5f);
+        audio.play(Sfx::Crit);
+        say(withCast(riseTalk), [this] { afterAction(); });
+        return;
+    }
+    bool bossStands = std::any_of(units.begin(), units.end(), [](const Unit& u) { return u.isBoss && u.alive; });
+    bool bossDead = !rout && !escape && bossFell && !bossStands;
     if (bossDead || (!teamAlive(Team::Enemy) && reinforcements.empty())) {
         state = State::Victory;
         audio.playVictory();
@@ -976,7 +1340,7 @@ void Game::selectUnit(int ui) {
     inspect = -1;
     origX = units[ui].x;
     origY = units[ui].y;
-    reach = computeReach(ui, units[ui].mov);
+    reach = computeReach(ui, movOf(units[ui]));
     computeRanges(ui, moveMask, attackMask);
     path = {idx(origX, origY)};
     state = State::Selected;
@@ -1042,6 +1406,7 @@ void Game::openActionMenu() {
     if (!dropTiles(active).empty()) menu.push_back("Drop");
     if (!targetsFrom(active, u.x, u.y, ActionKind::Talk).empty()) menu.insert(menu.begin(), "Talk");
     if (u.team == Team::Player && map.at(u.x, u.y) == Terrain::Village) menu.insert(menu.begin(), "Visit");
+    if (escape && u.isLord && map.at(u.x, u.y) == Terrain::Stairs) menu.insert(menu.begin(), "Escape");
     menu.push_back("Wait");
     // Rescue is never the default: an accidental confirm shouldn't pick up an ally.
     menuIndex = menu.front() == "Rescue" ? static_cast<int>(menu.size()) - 1 : 0;
@@ -1050,8 +1415,18 @@ void Game::openActionMenu() {
 }
 
 void Game::openMapMenu() {
-    menu = {"End Turn", showDanger ? "Hide Danger" : "Danger Zone", "New Game", "Cancel"};
+    menu = {"End Turn", showDanger ? "Hide Danger" : "Danger Zone", "Options", "Cancel"};
     menuIndex = 0;
+    menuKind = MenuKind::Map;
+    state = State::Menu;
+}
+
+void Game::openOptions() {
+    static const char* speeds[] = {"Speed: Normal", "Speed: Fast", "Speed: Fastest"};
+    int keep = !menu.empty() && menu.front().rfind("Battles", 0) == 0 ? menuIndex : 0;
+    menu = {battleScenes ? "Battles: Full" : "Battles: Quick", speeds[gameSpeed - 1], audio.muted() ? "Sound: Off" : "Sound: On",
+            "Chapters", "New Game", "Back"};
+    menuIndex = keep;
     menuKind = MenuKind::Map;
     state = State::Menu;
 }
@@ -1078,13 +1453,21 @@ void Game::startCombat(int a, int d) {
     beginStrike();
     message = units[a].name + " attacks " + units[d].name + "!";
     state = State::Combat;
+    std::vector<Line> lines;
     for (int ui : {a, d}) {
         if (units[ui].bossTalk.empty()) continue;
-        std::vector<Line> lines = std::move(units[ui].bossTalk);
+        lines = std::move(units[ui].bossTalk);
         units[ui].bossTalk.clear();
-        say(lines, [this] { state = State::Combat; });
         break;
     }
+    // Then anything these two in particular have to say to each other.
+    std::string pair = std::min(units[a].name, units[d].name) + "/" + std::max(units[a].name, units[d].name);
+    std::vector<Line> words = rivalTalk(units[a].name, units[d].name);
+    if (units[a].team != units[d].team && !words.empty() && rivalsMet.insert(pair).second) {
+        words = withCast(words);
+        lines.insert(lines.end(), words.begin(), words.end());
+    }
+    if (!lines.empty()) say(lines, [this] { state = State::Combat; });
 }
 
 void Game::startHeal(int h, int t) {
@@ -1240,7 +1623,7 @@ void Game::runAI(int ui) {
     cursorX = u.x;
     cursorY = u.y;
     aiTarget = -1;
-    Reach r = computeReach(ui, u.ai == AIMode::Hold ? 0 : u.mov);
+    Reach r = computeReach(ui, u.ai == AIMode::Hold ? 0 : movOf(u));
     int n = map.w * map.h;
 
     if (u.weapon.type == WeaponType::Staff) {
@@ -1326,7 +1709,7 @@ void Game::runAI(int ui) {
             std::vector<int> p = pathTo(full, goal);
             size_t last = 0;
             for (size_t i = 0; i < p.size(); ++i)
-                if (full.cost[p[i]] <= u.mov && standable(ui, full, p[i])) last = i;
+                if (full.cost[p[i]] <= movOf(u) && standable(ui, full, p[i])) last = i;
             p.resize(last + 1);
             startMove(ui, p, true);
             return;
@@ -1537,7 +1920,7 @@ void Game::updateMenu(const Input& in) {
     if (in.dy) menuIndex = ((menuIndex + (in.dy > 0 ? 1 : -1)) % n + n) % n;
     bool picked = in.pick >= 0 && in.pick < n;
     if (picked) menuIndex = in.pick;
-    if (in.endTurn && menuKind == MenuKind::Map) {  // P twice ends the turn
+    if (in.endTurn && menuKind == MenuKind::Map && menu.front() == "End Turn") {  // P twice ends the turn
         picked = true;
         menuIndex = 0;
     }
@@ -1597,10 +1980,35 @@ void Game::updateMenu(const Input& in) {
         afterAction();
     } else if (choice == "End Turn") {
         beginPhase(Team::Enemy);
+    } else if (choice == "Escape") {
+        units[active].done = true;
+        active = -1;
+        state = State::Victory;
+        audio.playVictory();
+    } else if (choice == "Options") {
+        openOptions();
+    } else if (choice.rfind("Battles:", 0) == 0) {
+        battleScenes = !battleScenes;
+        saveSettings();
+        openOptions();
+    } else if (choice.rfind("Speed:", 0) == 0) {
+        gameSpeed = gameSpeed % 3 + 1;
+        saveSettings();
+        openOptions();
+    } else if (choice.rfind("Sound:", 0) == 0) {
+        audio.toggleMute();
+        saveSettings();
+        openOptions();
+    } else if (choice == "Chapters") {
+        chapterPick = -1;
+        screenT = 0;
+        state = State::Chapters;
     } else if (choice == "New Game") {
         menu = {"Start Over", "Cancel"};  // confirm first: this throws away the campaign
         menuIndex = 1;
     } else if (choice == "Start Over") {
+        cleared = false;
+        prepPick.clear();
         newCampaign(0);
         saveChapterStart(0, roster);
     } else if (choice == "Danger Zone" || choice == "Hide Danger") {
@@ -1654,6 +2062,108 @@ void Game::updateTarget(const Input& in) {
     }
 }
 
+Rectangle Game::prepCard(int i) const {
+    constexpr int cols = 7;
+    float w = (viewWidth() - 16.0f) / cols, h = 96;
+    return {8 + (i % cols) * w + 3, 58 + (i / cols) * h + 3, w - 6, h - 6};
+}
+
+Rectangle Game::prepButton() const { return {viewWidth() - 216.0f, 450, 204, 62}; }
+
+Rectangle Game::choiceButton(int i) const {
+    float w = (viewWidth() - 90.0f) / 2;
+    return {30 + i * (w + 30), 340, w, 110};
+}
+
+Rectangle Game::chapterCard(int i) const {
+    float w = (viewWidth() - 36.0f) / 2;
+    return {12 + (i % 2) * (w + 12), 64 + (i / 2) * 66.0f, w, 58};
+}
+
+// Choosing who fights: tap people in and out, then march.
+void Game::updatePrep(const Input& in) {
+    int n = static_cast<int>(roster.size()), limit = deployMax;
+    prepIndex = std::clamp(prepIndex + std::clamp(in.dx, -1, 1) + std::clamp(in.dy, -1, 1) * 7, 0, n - 1);
+    bool toggle = in.confirm && !in.click, march = in.endTurn;
+    if (in.click) {
+        for (int i = 0; i < n; ++i)
+            if (CheckCollisionPointRec(in.mouse, prepCard(i))) prepIndex = i, toggle = true;
+        if (CheckCollisionPointRec(in.mouse, prepButton())) march = true;
+    }
+    if (march && screenT > 0.3f) {
+        audio.play(Sfx::Select);
+        deployChapter();
+        return;
+    }
+    if (!toggle || roster[prepIndex].isLord) return;  // Rowan always goes
+    if (!prepPick[prepIndex] && pickedCount() >= limit) {
+        audio.play(Sfx::Cancel);  // full: send someone back first
+        return;
+    }
+    prepPick[prepIndex] = !prepPick[prepIndex];
+    audio.play(prepPick[prepIndex] ? Sfx::Select : Sfx::Cancel);
+}
+
+void Game::updateChoice(const Input& in) {
+    if (in.dx) choiceIndex = in.dx > 0 ? 1 : 0;
+    int picked = in.confirm && !in.click ? choiceIndex : -1;
+    if (in.click)
+        for (int i = 0; i < 2; ++i)
+            if (CheckCollisionPointRec(in.mouse, choiceButton(i))) picked = i;
+    if (picked < 0 || screenT < 0.6f) return;  // no accidental kings
+    audio.play(Sfx::Select);
+    if (picked == 0 && !visionSeen) {
+        visionSeen = true;
+        audio.play(Sfx::Fire);
+        say(crownTaken(), [this] { offerCrown(); }, Stage::Ember);
+        return;
+    }
+    audio.play(Sfx::Crit);
+    addShake(0.6f);
+    say(withCast(crownBroken()), [this] {
+        say(withCast(homecoming()), [this] {
+            epiloguePage = 0;
+            screenT = 0;
+            state = State::Epilogue;
+        }, Stage::Dawn);
+    }, Stage::Ember);
+}
+
+// Chapter select: the first tap picks a chapter, the second starts it. After the ending, one more
+// card at the end replays that.
+void Game::updateChapters(const Input& in) {
+    int n = kChapterCount + (cleared ? 1 : 0);
+    int step = in.dx + in.dy * 2;
+    if (step) chapterPick = std::clamp(chapterPick < 0 ? 0 : chapterPick + step, 0, n - 1);
+    int go = in.confirm && !in.click ? chapterPick : -1;
+    if (in.click) {
+        int tapped = -1;
+        for (int i = 0; i < n; ++i)
+            if (CheckCollisionPointRec(in.mouse, chapterCard(i))) tapped = i;
+        if (tapped >= 0 && tapped == chapterPick) go = tapped;
+        else if (tapped >= 0) audio.play(Sfx::Cursor);
+        if (tapped < 0 && !units.empty() && screenT > 0.3f) {  // back to the battle in progress
+            state = State::PlayerIdle;
+            return;
+        }
+        chapterPick = tapped;
+    }
+    if (in.cancel && !units.empty()) {
+        state = State::PlayerIdle;
+        return;
+    }
+    if (go < 0 || screenT < 0.3f) return;
+    audio.play(Sfx::Select);
+    if (go == kChapterCount) {
+        if (!units.empty()) roster = survivors();
+        units.clear();
+        chapter = kChapterCount - 1;
+        startEnding();
+    } else {
+        playChapter(go);
+    }
+}
+
 void Game::update(float dt) {
     Input in = autoplay ? Input{} : readInput();
 
@@ -1668,6 +2178,7 @@ void Game::update(float dt) {
     }
     if (in.mute) {
         audio.toggleMute();
+        saveSettings();
         message = audio.muted() ? "Sound: OFF" : "Sound: ON";
     }
     audio.setBattle(state == State::Combat && !combatIsHeal);
@@ -1682,7 +2193,9 @@ void Game::update(float dt) {
         in.pick = -1;
         in.endTurn = in.lord = in.danger = in.mouseMoved = false;
     }
-    if (in.togglePanel && touchUI) {
+    if (in.togglePanel && (state == State::Prep || state >= State::Choice)) {
+        in.togglePanel = false;  // full-screen pages have no panel to switch
+    } else if (in.togglePanel && touchUI) {
         strip = !strip;
         message = strip ? "" : "Tap Info again for the compact view";
     } else if (in.togglePanel) {
@@ -1691,9 +2204,12 @@ void Game::update(float dt) {
     }
     if (in.toggleScenes && state != State::Combat) {
         battleScenes = !battleScenes;
+        saveSettings();
         message = battleScenes ? "Battle scenes: ON" : "Battle scenes: OFF";
     }
     shake = std::max(0.0f, shake - dt);
+    screenT += dt;
+    if (state == State::AITurn || state == State::Moving || state == State::Combat || state == State::Banner) dt *= gameSpeed;
     if (state == State::Combat && sceneActive && in.fast) dt *= 3;
     // Holding Z (or A) also speeds up the enemy phase.
     if (in.fast && (state == State::AITurn || (state == State::Moving && moveByAI) ||
@@ -1731,6 +2247,7 @@ void Game::update(float dt) {
                 int i = static_cast<int>(moveT);
                 float f = moveT - i;
                 int a = movePath[i], b = movePath[i + 1];
+                if (manhattan(a % map.w, a / map.w, b % map.w, b / map.w) > 1) f = f < 0.5f ? 0.0f : 1.0f;  // through a portal
                 units[active].drawX = (a % map.w) * (1 - f) + (b % map.w) * f;
                 units[active].drawY = (a / map.w) * (1 - f) + (b / map.w) * f;
             }
@@ -1774,14 +2291,40 @@ void Game::update(float dt) {
         case State::Victory:
             if (in.confirm || (autoplay && !over())) {
                 audio.play(Sfx::Select);
-                if (chapter + 1 < kChapterCount) advanceChapter();
-                else newCampaign(0);
+                afterVictory();
             }
             break;
         case State::Defeat:
             if (in.confirm) {
                 audio.play(Sfx::Select);
                 startChapter();
+            }
+            break;
+        case State::Prep: updatePrep(in); break;
+        case State::Choice: updateChoice(in); break;
+        case State::Chapters: updateChapters(in); break;
+        case State::Epilogue:
+            if (in.cancel || (in.confirm && screenT > 0.4f)) {
+                audio.play(Sfx::Cursor);
+                epiloguePage += 2;
+                screenT = 0;
+                if (in.cancel || epiloguePage >= roster.size()) {
+                    say(lastWords(inArmy("Rin")), [this] {
+                        cleared = true;
+                        saveChapterStart(kChapterCount - 1, roster);
+                        audio.playVictory();
+                        screenT = 0;
+                        state = State::TheEnd;
+                    }, Stage::Dawn);
+                }
+            }
+            break;
+        case State::TheEnd:
+            if (in.confirm && screenT > 2.5f) {
+                audio.startTheme();
+                chapterPick = -1;
+                screenT = 0;
+                state = State::Chapters;
             }
             break;
     }
@@ -1803,46 +2346,258 @@ void Game::update(float dt) {
 // Drawing
 // ---------------------------------------------------------------------------
 
+Color Game::tileColor(Terrain t) const {
+    const Theme& th = themeOf(chapter);
+    switch (t) {
+        case Terrain::Plain: case Terrain::Floor: case Terrain::Village: case Terrain::Visited: case Terrain::Stairs: return th.ground;
+        case Terrain::Ash: return th.ground;
+        case Terrain::Forest: case Terrain::Glowcap: return th.forest;
+        case Terrain::Water: return th.water;
+        case Terrain::Wall: return th.wall;
+        case Terrain::Road: return th.road;
+        case Terrain::Rubble: return shadeOf(th.ground, 0.86f);
+        case Terrain::Mountain:
+            if (th.deco == Deco::Snow) return {196, 208, 224, 255};
+            return chapter == 10 ? Color{84, 70, 72, 255} : chapter == kRedWorld ? Color{168, 84, 56, 255} : terrainInfo(t).color;
+        case Terrain::Peak: return chapter == kRedWorld ? Color{112, 50, 44, 255} : chapter >= 10 ? Color{56, 44, 50, 255} : chapter == 2 ? Color{150, 164, 188, 255} : terrainInfo(t).color;
+        default: return terrainInfo(t).color;
+    }
+}
+
+void Game::drawGround(int x, int y, float px, float py) const {
+    const Theme& th = themeOf(chapter);
+    int id = y * 16 + x;
+    float t = static_cast<float>(GetTime());
+    // Broad, soft patches so open ground doesn't read as one flat sheet.
+    float patch = std::sin(x * 0.9f + chapter * 1.7f) * std::cos(y * 1.1f + chapter) + (hash01(id, 100 + chapter) - 0.5f) * 0.6f;
+    DrawRectangleRec({px, py, TILE, TILE}, patch > 0 ? Fade(WHITE, 0.07f * patch) : Fade(BLACK, -0.07f * patch));
+    auto at = [&](int k) { return Vector2{px + 6 + hash01(id, 110 + k) * 36, py + 6 + hash01(id, 120 + k) * 36}; };
+    float r = hash01(id, 130);
+    switch (th.deco) {
+        case Deco::Flowers:
+            for (int k = 0; k < 3; ++k) {
+                Vector2 p = at(k);
+                DrawLineEx(p, {p.x - 2, p.y - 5}, 1.5f, th.detail);
+                DrawLineEx(p, {p.x + 2, p.y - 5}, 1.5f, th.detail);
+                if (k == 0 && r > 0.55f) DrawCircleV({p.x, p.y - 6}, 2.4f, r > 0.8f ? Color{255, 240, 130, 255} : r > 0.68f ? Color{250, 250, 250, 255} : Color{240, 130, 160, 255});
+            }
+            break;
+        case Deco::Cinders:
+            for (int k = 0; k < 3; ++k) {
+                Vector2 p = at(k);
+                DrawRectangleRec({p.x, p.y, 4 + hash01(id, 140 + k) * 4, 2}, th.detail);
+            }
+            if (r > 0.75f) DrawCircleV(at(3), 1.8f, Fade({255, 140, 50, 255}, 0.5f + 0.5f * std::sin(t * 2 + id)));
+            break;
+        case Deco::Snow:
+            for (int k = 0; k < 2; ++k) {
+                Vector2 p = at(k);
+                DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), 7, 2.2f, th.detail);
+                DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y) - 1, 7, 2, {240, 246, 252, 255});
+            }
+            if (r > 0.85f) DrawPoly(at(2), 5, 4, r * 90, {140, 146, 164, 255});  // a stone poking through
+            break;
+        case Deco::Reeds:
+            for (int k = 0; k < 4; ++k) {
+                Vector2 p = at(k);
+                float sway = std::sin(t * 1.2f + id + k) * 1.5f;
+                DrawLineEx(p, {p.x + sway, p.y - 9}, 1.5f, th.detail);
+                if (k == 0 && r > 0.6f) DrawRectangleRec({p.x + sway - 1.5f, p.y - 13, 3, 6}, {110, 76, 48, 255});
+            }
+            break;
+        case Deco::Wheat:
+            for (int row = 0; row < 3; ++row)
+                for (int k = 0; k < 6; ++k) {
+                    float wx = px + 4 + k * 8, wy = py + 15 + row * 15, sway = std::sin(t * 1.6f + wx * 0.05f + row) * 2;
+                    DrawLineEx({wx, wy}, {wx + sway, wy - 9}, 1.5f, th.detail);
+                    DrawCircleV({wx + sway, wy - 10}, 1.8f, {240, 212, 124, 255});
+                }
+            break;
+        case Deco::Heath:
+            for (int k = 0; k < 4; ++k) {
+                Vector2 p = at(k);
+                DrawCircleV(p, 2.6f, th.detail);
+                DrawCircleV({p.x + 3, p.y + 1}, 2, shadeOf(th.detail, 0.8f));
+            }
+            if (chapter == 3 && r > 0.6f) DrawEllipse(static_cast<int>(px + 24), static_cast<int>(py + 30), 11, 4, Fade(th.water, 0.6f));  // puddles
+            break;
+        case Deco::Marble:
+            DrawRectangleRec({px, py, TILE, TILE}, (x + y) % 2 ? Fade(BLACK, 0.14f) : Fade(WHITE, 0.08f));
+            DrawLineEx({px + 8 + r * 20, py + 6}, {px + 20 + r * 16, py + 22}, 1, Fade(WHITE, 0.16f));
+            break;
+        case Deco::Craters: {
+            Vector2 p = at(0);
+            DrawLineEx({px, py + 12 + r * 20}, {px + TILE, py + 8 + r * 26}, 1.5f, Fade(th.detail, 0.5f));  // wind ripples
+            if (r > 0.45f) {
+                float cr = 5 + hash01(id, 141) * 6;
+                DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), cr, cr * 0.6f, {226, 136, 92, 255});
+                DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y) + 1, cr * 0.78f, cr * 0.44f, th.detail);
+            } else {
+                DrawPoly(p, 5, 2.5f, r * 90, th.detail);
+            }
+            break;
+        }
+        case Deco::None: break;
+    }
+}
+
+// Drifting over the whole map, under the menus. Light enough never to hide a unit.
+void Game::drawWeather() const {
+    Weather w = themeOf(chapter).weather;
+    float t = static_cast<float>(GetTime()), W = MAP_PX_W, H = MAP_PX_H;
+    auto fall = [&](int i, float speed) { return std::fmod(hash01(i, 201) * (H + 40) + t * speed * (0.7f + 0.6f * hash01(i, 202)), H + 40) - 20; };
+    auto drift = [&](int i, float speed) { return std::fmod(hash01(i, 203) * (W + 60) + t * speed * (0.6f + 0.8f * hash01(i, 204)), W + 60) - 30; };
+    switch (w) {
+        case Weather::Petals: drawPetals(t, W, H, 0.55f, 9); break;
+        case Weather::Ashfall:
+            for (int i = 0; i < 34; ++i) DrawCircleV({drift(i, 9) + std::sin(t + i) * 8, fall(i, 20)}, 1 + hash01(i, 205) * 1.4f, Fade({210, 204, 200, 255}, 0.4f));
+            break;
+        case Weather::Snowfall:
+            for (int i = 0; i < 70; ++i) {
+                Vector2 p{drift(i, 16) + std::sin(t * 1.2f + i) * 10, fall(i, 42)};
+                DrawCircleV({p.x + 1, p.y + 1}, 1.6f + hash01(i, 205) * 1.6f, Fade({110, 130, 170, 255}, 0.25f));  // a shadow, to show on snow
+                DrawCircleV(p, 1.4f + hash01(i, 205) * 1.6f, Fade(WHITE, 0.9f));
+            }
+            break;
+        case Weather::Rain:
+            for (int i = 0; i < 64; ++i) {
+                Vector2 p{drift(i, 40), fall(i, 520)};
+                DrawLineEx(p, {p.x - 3, p.y - 13}, 1.2f, Fade({214, 230, 246, 255}, 0.36f));
+            }
+            break;
+        case Weather::Smoke:
+            for (int i = 0; i < 6; ++i) DrawCircleGradient({drift(i, 14), hash01(i, 206) * H}, 90 + 50 * hash01(i, 207), Fade({60, 44, 40, 255}, 0.17f), Fade({60, 44, 40, 255}, 0));
+            for (int i = 0; i < 16; ++i) DrawCircleV({drift(i, 24), H - fall(i, 34)}, 1.6f, Fade({255, 150, 50, 255}, 0.7f));
+            break;
+        case Weather::Mist:
+            for (int i = 0; i < 8; ++i) DrawCircleGradient({drift(i, 10), hash01(i, 206) * H}, 100 + 60 * hash01(i, 207), Fade({190, 220, 214, 255}, 0.13f), Fade({190, 220, 214, 255}, 0));
+            for (int i = 0; i < 9; ++i)  // the marsh lights
+                DrawCircleV({hash01(i, 208) * W + std::sin(t * 0.4f + i) * 30, hash01(i, 209) * H + std::cos(t * 0.5f + i * 2) * 20}, 2.2f, Fade({170, 255, 210, 255}, 0.35f + 0.35f * std::sin(t * 1.5f + i)));
+            break;
+        case Weather::Embers:
+            for (int i = 0; i < 24; ++i) DrawCircleV({drift(i, 8) + std::sin(t + i) * 10, H - fall(i, 32)}, 1.2f + hash01(i, 205), Fade({255, 160, 60, 255}, 0.65f));
+            break;
+        case Weather::Spores:
+            for (int i = 0; i < 30; ++i) DrawCircleV({drift(i, 5) + std::sin(t * 0.7f + i) * 14, H - fall(i, 10)}, 1 + hash01(i, 205) * 1.3f, Fade({130, 250, 226, 255}, 0.3f + 0.25f * std::sin(t * 2 + i)));
+            break;
+        case Weather::Dust:
+            for (int i = 0; i < 30; ++i) {
+                Vector2 p{drift(i, 70), hash01(i, 206) * H + std::sin(t * 0.8f + i) * 12};
+                DrawLineEx(p, {p.x + 16, p.y - 1}, 1.2f, Fade({250, 180, 130, 255}, 0.28f));
+            }
+            break;
+        case Weather::None: break;
+    }
+}
+
 void Game::drawTile(int x, int y) const {
     Terrain t = map.at(x, y);
-    const TerrainInfo& info = terrainInfo(t);
+    const Theme& th = themeOf(chapter);
+    bool snowy = th.deco == Deco::Snow;
     float px = static_cast<float>(x * TILE), py = static_cast<float>(y * TILE);
-    DrawRectangleRec({px, py, TILE, TILE}, info.color);
+    DrawRectangleRec({px, py, TILE, TILE}, tileColor(t));
     switch (t) {
+        case Terrain::Stairs:
+        case Terrain::Floor: {
+            DrawRectangleRec({px, py, TILE, TILE}, Fade((x + y) % 2 ? BLACK : WHITE, 0.035f));
+            DrawLineEx({px, py + 24}, {px + TILE, py + 24}, 1, Fade(BLACK, 0.18f));
+            DrawLineEx({px + ((x + y) % 2 ? 16 : 32), py}, {px + ((x + y) % 2 ? 16 : 32), py + 24}, 1, Fade(BLACK, 0.18f));
+            if (t == Terrain::Floor) break;
+            float glow = 0.5f + 0.3f * static_cast<float>(std::sin(GetTime() * 3));
+            DrawRectangleRec({px + 3, py + 3, 42, 42}, Fade({255, 226, 140, 255}, 0.35f * glow));
+            for (int i = 0; i < 5; ++i) {  // steps, climbing into light
+                unsigned char v = static_cast<unsigned char>(120 + i * 28);
+                DrawRectangleRec({px + 7 + i * 2.0f, py + 36 - i * 7.0f, 34 - i * 4.0f, 6}, {v, v, static_cast<unsigned char>(v * 0.8f), 255});
+            }
+            DrawRectangleLinesEx({px + 2, py + 2, 44, 44}, 2, Fade({255, 226, 140, 255}, glow));
+            break;
+        }
+        case Terrain::Glowcap: {
+            float pulse = 0.6f + 0.25f * static_cast<float>(std::sin(GetTime() * 1.7 + x * 2 + y));
+            for (auto [ox, oy, r] : {std::tuple{15.0f, 20.0f, 9.0f}, std::tuple{33.0f, 28.0f, 11.0f}, std::tuple{20.0f, 38.0f, 6.0f}}) {
+                DrawCircleV({px + ox, py + oy}, r * 1.5f, Fade({90, 230, 220, 255}, 0.14f * pulse));
+                DrawRectangleRec({px + ox - 2, py + oy, 4, r * 0.8f}, {196, 200, 190, 255});
+                DrawCircleSector({px + ox, py + oy}, r, 180, 360, 12, {54, 158, 170, 255});
+                DrawCircleV({px + ox - r * 0.3f, py + oy - r * 0.45f}, r * 0.16f, Fade({200, 255, 240, 255}, pulse));
+                DrawCircleV({px + ox + r * 0.35f, py + oy - r * 0.35f}, r * 0.13f, Fade({200, 255, 240, 255}, pulse));
+            }
+            break;
+        }
+        case Terrain::Ash: drawGround(x, y, px, py); break;
+        case Terrain::Portal: {
+            drawGround(x, y, px, py);
+            float spin = static_cast<float>(GetTime());
+            Vector2 c{px + 24, py + 24};
+            DrawCircleV(c, 22, {74, 40, 120, 255});
+            for (int i = 0; i < 6; ++i) {  // arms of light turning into the dark
+                float ang = spin * 1.4f + i * PI / 3;
+                for (int k = 0; k < 6; ++k) {
+                    float a2 = ang + k * 0.24f, rr = 21 - k * 3.0f;
+                    DrawCircleV({c.x + std::cos(a2) * rr, c.y + std::sin(a2) * rr}, 2.6f - k * 0.3f, Fade({190, 120, 255, 255}, 0.95f - k * 0.13f));
+                }
+            }
+            DrawCircleV(c, 10 + std::sin(spin * 3), {8, 4, 18, 255});
+            break;
+        }
+        case Terrain::Lava: {
+            float flow = static_cast<float>(GetTime());
+            for (int i = 0; i < 3; ++i) {
+                float bx = px + 24 + 14 * std::sin(flow * 0.5f + i * 2.1f + x), by = py + 9 + i * 15;
+                DrawEllipse(static_cast<int>(bx), static_cast<int>(by), 11, 3.5f, {255, 170, 60, 255});
+                DrawEllipse(static_cast<int>(bx), static_cast<int>(by), 5, 1.6f, {255, 236, 150, 255});
+            }
+            break;
+        }
         case Terrain::Plain:
-            DrawRectangleRec({px + 10, py + 14, 3, 3}, {100, 150, 70, 255});
-            DrawRectangleRec({px + 32, py + 34, 3, 3}, {100, 150, 70, 255});
+            drawGround(x, y, px, py);
             break;
         case Terrain::Forest:
             for (auto [ox, oy] : {std::pair{14.0f, 8.0f}, std::pair{32.0f, 16.0f}, std::pair{18.0f, 26.0f}}) {
+                if (th.bare) {  // a charred trunk
+                    DrawLineEx({px + ox, py + oy + 20}, {px + ox + 1, py + oy}, 3, th.tree);
+                    DrawLineEx({px + ox, py + oy + 10}, {px + ox - 7, py + oy + 2}, 2, th.tree);
+                    DrawLineEx({px + ox, py + oy + 7}, {px + ox + 7, py + oy - 1}, 2, th.tree);
+                    continue;
+                }
                 DrawRectangleRec({px + ox - 2, py + oy + 14, 4, 6}, {90, 60, 40, 255});
-                DrawTriangle({px + ox, py + oy}, {px + ox - 9, py + oy + 15}, {px + ox + 9, py + oy + 15},
-                             {36, 92, 44, 255});
+                if (chapter == 3 || chapter == 4) {  // round, leafy crowns
+                    DrawCircleV({px + ox, py + oy + 8}, 9, shadeOf(th.tree, 0.8f));
+                    DrawCircleV({px + ox - 2, py + oy + 6}, 6.5f, th.tree);
+                    continue;
+                }
+                DrawTriangle({px + ox, py + oy}, {px + ox - 9, py + oy + 15}, {px + ox + 9, py + oy + 15}, th.tree);
+                if (snowy) DrawTriangle({px + ox, py + oy}, {px + ox - 5, py + oy + 8}, {px + ox + 5, py + oy + 8}, {240, 246, 252, 255});
             }
             break;
         case Terrain::Mountain:
+            if (chapter == kRedWorld) {  // a banded mesa
+                for (int i = 0; i < 4; ++i)
+                    DrawRectangleRec({px + 12 - i * 2.5f, py + 10 + i * 8.0f, 24 + i * 5.0f, 8}, i % 2 ? Color{146, 70, 48, 255} : Color{206, 118, 78, 255});
+                break;
+            }
             DrawTriangle({px + 24, py + 6}, {px + 4, py + 42}, {px + 44, py + 42}, {116, 94, 70, 255});
-            DrawTriangle({px + 24, py + 6}, {px + 18, py + 17}, {px + 30, py + 17}, {240, 240, 245, 255});
+            if (chapter < 9) DrawTriangle({px + 24, py + 6}, {px + 18, py + 17}, {px + 30, py + 17}, {240, 240, 245, 255});
             break;
         case Terrain::Peak:
-            DrawTriangle({px + 24, py + 2}, {px + 1, py + 46}, {px + 47, py + 46}, {92, 84, 80, 255});
-            DrawTriangle({px + 24, py + 2}, {px + 13, py + 22}, {px + 35, py + 22}, {240, 240, 245, 255});
+            DrawTriangle({px + 24, py + 2}, {px + 1, py + 46}, {px + 47, py + 46},
+                         chapter == kRedWorld ? Color{140, 66, 50, 255} : chapter >= 10 ? Color{74, 58, 62, 255} : Color{92, 84, 80, 255});
+            if (chapter < 9) DrawTriangle({px + 24, py + 2}, {px + 13, py + 22}, {px + 35, py + 22}, {240, 240, 245, 255});
             DrawTriangle({px + 24, py + 2}, {px + 24, py + 46}, {px + 47, py + 46}, Fade(BLACK, 0.15f));
             break;
         case Terrain::Water: {
             float phase = static_cast<float>(std::fmod(GetTime() * 8.0, 12.0));
             for (int i = 0; i < 3; ++i) {
                 float wy = py + 10 + i * 13;
-                DrawLineEx({px + 6 + phase * 0.3f, wy}, {px + 22 + phase * 0.3f, wy}, 2, {130, 170, 230, 255});
+                DrawLineEx({px + 6 + phase * 0.3f, wy}, {px + 22 + phase * 0.3f, wy}, 2, th.ripple);
             }
             break;
         }
         case Terrain::Wall:
             for (int row = 0; row < 4; ++row) {
-                DrawLineEx({px, py + row * 12.0f}, {px + TILE, py + row * 12.0f}, 1, {70, 70, 80, 255});
+                DrawLineEx({px, py + row * 12.0f}, {px + TILE, py + row * 12.0f}, 1, th.mortar);
                 float off = row % 2 ? 12.0f : 0.0f;
                 for (float bx = off; bx < TILE; bx += 24)
-                    DrawLineEx({px + bx, py + row * 12.0f}, {px + bx, py + row * 12.0f + 12}, 1, {70, 70, 80, 255});
+                    DrawLineEx({px + bx, py + row * 12.0f}, {px + bx, py + row * 12.0f + 12}, 1, th.mortar);
             }
             break;
         case Terrain::Fort:
@@ -1856,10 +2611,17 @@ void Game::drawTile(int x, int y) const {
             DrawRectangleRec({px + 10, py + 24, 28, 16}, {170, 40, 60, 255});
             break;
         case Terrain::Road:
+            if (th.deco == Deco::Marble) {  // the carpet, edged in gold where it isn't joined to more
+                auto carpet = [&](int cx, int cy) { return map.inBounds(cx, cy) && (map.at(cx, cy) == Terrain::Road || map.at(cx, cy) == Terrain::Throne); };
+                if (!carpet(x - 1, y)) DrawRectangleRec({px + 2, py, 3, TILE}, {226, 180, 80, 255});
+                if (!carpet(x + 1, y)) DrawRectangleRec({px + TILE - 5, py, 3, TILE}, {226, 180, 80, 255});
+                DrawPoly({px + 24, py + 24}, 4, 7, 0, Fade({226, 180, 80, 255}, 0.55f));
+                break;
+            }
             for (int row = 0; row < 3; ++row) {
                 float off = row % 2 ? 8.0f : 0.0f;
                 for (float bx = off; bx < TILE; bx += 16)
-                    DrawRectangleLinesEx({px + bx, py + row * 16.0f, 16, 16}, 1, {132, 124, 108, 255});
+                    DrawRectangleLinesEx({px + bx, py + row * 16.0f, 16, 16}, 1, shadeOf(th.road, 0.85f));
             }
             break;
         case Terrain::Village:
@@ -1935,6 +2697,7 @@ void Game::drawHighlights() const {
         for (size_t i = 0; i + 1 < path.size(); ++i) {
             Vector2 a = tileCenter(static_cast<float>(path[i] % map.w), static_cast<float>(path[i] / map.w));
             Vector2 b = tileCenter(static_cast<float>(path[i + 1] % map.w), static_cast<float>(path[i + 1] / map.w));
+            if (std::fabs(a.x - b.x) + std::fabs(a.y - b.y) > TILE + 1) continue;  // the hop between portals
             DrawLineEx(a, b, 8, {255, 230, 120, 220});
             DrawCircleV(b, 4, {255, 230, 120, 220});
         }
@@ -1981,13 +2744,18 @@ bool Game::facingLeft(int ui) const {
 }
 
 bool Game::drawUnitSprite(int ui, Vector2 feet, float scale, bool faceLeft, Color tint, bool battle) const {
-    auto sprite = sprites.find(units[ui].className);
+    return drawSprite(units[ui].className, pickAnim(ui), ui * 0.37f, feet, scale, faceLeft, tint, battle);
+}
+
+bool Game::drawSprite(const std::string& cls, AnimPick pick, float phaseOffset, Vector2 feet, float scale, bool faceLeft,
+                      Color tint, bool battle) const {
+    auto sprite = sprites.find(cls);
     if (sprite == sprites.end()) return false;
     const Sprite& sp = sprite->second;
+    scale *= sp.size;
 
     // Pick the frame: requested animation, falling back toward idle when it's missing or finished.
     int row = 0, col = 0;
-    AnimPick pick = pickAnim(ui);
     std::string name = pick.name;
     if (!sp.anims.count(name) && name == "death") name = "hurt";
     bool loop = name == "idle" || name == "walk";
@@ -2008,7 +2776,7 @@ bool Game::drawUnitSprite(int ui, Vector2 feet, float scale, bool faceLeft, Colo
     }
     if (anim == sp.anims.end() && sp.anims.count("idle")) {
         const Anim& a = sp.anims.at("idle");
-        float t = static_cast<float>(GetTime()) + ui * 0.37f;
+        float t = static_cast<float>(GetTime()) + phaseOffset;
         int f = static_cast<int>(t / frameTime("idle")) % a.frames;
         row = a.row;
         col = a.cols.empty() ? f : a.cols[f];
@@ -2105,7 +2873,7 @@ void Game::drawUnits() const {
             drawUnitSprite(static_cast<int>(i), {c.x, c.y + 19}, kSpriteScale, facingLeft(static_cast<int>(i)),
                            Fade(tint, alpha));
             if (u.isBoss) {
-                float top = c.y + 19 - 112 * kSpriteScale - 2;
+                float top = std::max(4.0f, c.y + 19 - sp.tall * kSpriteScale * sp.size - 2);
                 DrawTriangle({c.x - 10, top + 8}, {c.x - 4, top + 6}, {c.x - 10, top}, GOLD);
                 DrawTriangle({c.x - 4, top + 6}, {c.x + 4, top + 6}, {c.x, top - 2}, GOLD);
                 DrawTriangle({c.x + 4, top + 6}, {c.x + 10, top + 8}, {c.x + 10, top}, GOLD);
@@ -2150,10 +2918,10 @@ void Game::drawUnits() const {
     for (const auto& p : popups) {
         float a = 1.0f - p.t;
         int size = 22;
-        int w = MeasureText(p.text.c_str(), size);
+        int w = uiMeasure(p.text.c_str(), size);
         int x = static_cast<int>(p.x) - w / 2, y = static_cast<int>(p.y - p.t * 28);
-        DrawText(p.text.c_str(), x + 2, y + 2, size, Fade(BLACK, a));
-        DrawText(p.text.c_str(), x, y, size, Fade(p.color, a));
+        uiText(p.text.c_str(), x + 2, y + 2, size, Fade(BLACK, a));
+        uiText(p.text.c_str(), x, y, size, Fade(p.color, a));
     }
 }
 
@@ -2179,8 +2947,8 @@ void Game::drawMenu() const {
         float y = r.y + 4 + i * menuItemH();
         if (static_cast<int>(i) == menuIndex)
             DrawRectangleRounded({r.x + 4, y, r.width - 8, menuItemH() - 2.0f}, 0.3f, 6, {80, 110, 200, 255});
-        DrawText(menu[i].c_str(), static_cast<int>(r.x + 14), static_cast<int>(y + (menuItemH() - 18) / 2), 18, kText);
-        if (i < 9) DrawText(TextFormat("%d", static_cast<int>(i) + 1), static_cast<int>(r.x + r.width - 22),
+        uiText(menu[i].c_str(), static_cast<int>(r.x + 14), static_cast<int>(y + (menuItemH() - 18) / 2), 18, kText);
+        if (i < 9) uiText(TextFormat("%d", static_cast<int>(i) + 1), static_cast<int>(r.x + r.width - 22),
                             static_cast<int>(y + (menuItemH() - 16) / 2), 16, kDim);
     }
 }
@@ -2194,9 +2962,9 @@ void Game::drawCombatHud() const {
     Rectangle box{40, y, MAP_PX_W - 80.0f, h};
     DrawRectangleRounded(box, 0.15f, 6, Fade({16, 18, 28, 255}, 0.9f));
     auto side = [&](const Unit& u, float x, Color c) {
-        DrawText(u.name.c_str(), static_cast<int>(x), static_cast<int>(y + 10), 20, c);
+        uiText(u.name.c_str(), static_cast<int>(x), static_cast<int>(y + 10), 20, c);
         drawHpBar(x, y + 40, 220, 12, u.hp, u.stats.hp);
-        DrawText(TextFormat("%d / %d", u.hp, u.stats.hp), static_cast<int>(x + 230), static_cast<int>(y + 37), 18, kText);
+        uiText(TextFormat("%d / %d", u.hp, u.stats.hp), static_cast<int>(x + 230), static_cast<int>(y + 37), 18, kText);
     };
     Color ca = a.team == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
     Color cd = d.team == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
@@ -2206,75 +2974,75 @@ void Game::drawCombatHud() const {
 
 void Game::drawUnitInfo(const Unit& u, int x, int y) const {
     Color nameColor = u.team == Team::Player ? Color{130, 175, 255, 255} : Color{255, 130, 130, 255};
-    DrawText(u.name.c_str(), x, y, 24, nameColor);
-    DrawText(TextFormat("%s  Lv %d", u.className.c_str(), u.level), x, y + 28, 16, kDim);
-    if (u.team == Team::Player) DrawText(TextFormat("EXP %d", u.exp), x + 180, y + 28, 16, kDim);
+    uiText(u.name.c_str(), x, y, 24, nameColor);
+    uiText(TextFormat("%s  Lv %d", u.className.c_str(), u.level), x, y + 28, 16, kDim);
+    if (u.team == Team::Player) uiText(TextFormat("EXP %d", u.exp), x + 180, y + 28, 16, kDim);
 
-    DrawText(TextFormat("HP %d/%d", u.hp, u.stats.hp), x, y + 54, 18, kText);
+    uiText(TextFormat("HP %d/%d", u.hp, u.stats.hp), x, y + 54, 18, kText);
     drawHpBar(static_cast<float>(x + 120), static_cast<float>(y + 58), 120, 10, u.hp, u.stats.hp);
 
     int sy = y + 84;
     for (int i = 1; i < kStatCount; ++i) {
         int col = (i - 1) % 2, row = (i - 1) / 2;
         int sx = x + col * 120;
-        DrawText(kStatNames[i], sx, sy + row * 22, 18, kDim);
-        DrawText(TextFormat("%d", u.stats.*kStatMembers[i]), sx + 50, sy + row * 22, 18, kText);
+        uiText(kStatNames[i], sx, sy + row * 22, 18, kDim);
+        uiText(TextFormat("%d", u.stats.*kStatMembers[i]), sx + 50, sy + row * 22, 18, kText);
     }
-    DrawText("Mov", x + 120, sy + 3 * 22, 18, kDim);
-    DrawText(TextFormat("%d", u.mov), x + 170, sy + 3 * 22, 18, kText);
+    uiText("Mov", x + 120, sy + 3 * 22, 18, kDim);
+    uiText(TextFormat("%d", movOf(u)), x + 170, sy + 3 * 22, 18, kText);
 
     int wy = sy + 4 * 22 + 8;
     const Weapon& w = u.weapon;
-    DrawText(TextFormat("%s (%s)", w.name.c_str(), weaponTypeName(w.type)), x, wy, 18, {240, 220, 150, 255});
+    uiText(TextFormat("%s (%s)", w.name.c_str(), weaponTypeName(w.type)), x, wy, 18, {240, 220, 150, 255});
     if (w.type == WeaponType::Staff) {
-        DrawText(TextFormat("Heals %d HP   Rng 1", u.stats.mag + 10), x, wy + 22, 16, kDim);
+        uiText(TextFormat("Heals %d HP   Rng 1", u.stats.mag + 10 + w.might), x, wy + 22, 16, kDim);
     } else {
-        DrawText(TextFormat("Mt %d  Hit %d  Crt %d  Wt %d", w.might, w.hit, w.crit, w.weight), x, wy + 22, 16, kDim);
-        if (w.minRange == w.maxRange) DrawText(TextFormat("Rng %d", w.minRange), x, wy + 42, 16, kDim);
-        else DrawText(TextFormat("Rng %d-%d", w.minRange, w.maxRange), x, wy + 42, 16, kDim);
-        if (w.effective) DrawText("Effective bonus", x + 80, wy + 42, 16, {255, 170, 90, 255});
+        uiText(TextFormat("Mt %d  Hit %d  Crt %d  Wt %d", w.might, w.hit, w.crit, w.weight), x, wy + 22, 16, kDim);
+        if (w.minRange == w.maxRange) uiText(TextFormat("Rng %d", w.minRange), x, wy + 42, 16, kDim);
+        else uiText(TextFormat("Rng %d-%d", w.minRange, w.maxRange), x, wy + 42, 16, kDim);
+        if (w.effective) uiText("Effective bonus", x + 80, wy + 42, 16, {255, 170, 90, 255});
     }
     if (u.carrying >= 0)
-        DrawText(TextFormat("Carrying %s (Skl/Spd halved)", units[u.carrying].name.c_str()), x, wy + 66, 16,
+        uiText(TextFormat("Carrying %s (Skl/Spd halved)", units[u.carrying].name.c_str()), x, wy + 66, 16,
                  {140, 220, 255, 255});
 }
 
 void Game::drawForecast(int x, int y) const {
     const Unit& a = units[active];
     if (actionKind == ActionKind::Drop) {
-        DrawText("DROP", x, y, 18, {255, 220, 120, 255});
-        if (a.carrying >= 0) DrawText(units[a.carrying].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
-        DrawText("Choose a tile to set them down", x, y + 64, 16, kDim);
+        uiText("DROP", x, y, 18, {255, 220, 120, 255});
+        if (a.carrying >= 0) uiText(units[a.carrying].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
+        uiText("Choose a tile to set them down", x, y + 64, 16, kDim);
         return;
     }
     if (actionKind == ActionKind::Talk) {
-        DrawText("TALK", x, y, 18, {255, 220, 120, 255});
-        DrawText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {255, 130, 130, 255});
-        DrawText("They may lay down their arms...", x, y + 64, 16, kDim);
+        uiText("TALK", x, y, 18, {255, 220, 120, 255});
+        uiText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {255, 130, 130, 255});
+        uiText("They may lay down their arms...", x, y + 64, 16, kDim);
         return;
     }
     if (actionKind == ActionKind::Rescue) {
-        DrawText("RESCUE", x, y, 18, {255, 220, 120, 255});
-        DrawText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
-        DrawText("Carry them (Skl/Spd halved)", x, y + 64, 16, kDim);
+        uiText("RESCUE", x, y, 18, {255, 220, 120, 255});
+        uiText(units[targets[targetIndex]].name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
+        uiText("Carry them (Skl/Spd halved)", x, y + 64, 16, kDim);
         return;
     }
     const Unit& d = units[targets[targetIndex]];
-    DrawText(actionKind == ActionKind::Heal ? "HEAL" : "COMBAT FORECAST", x, y, 18, {255, 220, 120, 255});
+    uiText(actionKind == ActionKind::Heal ? "HEAL" : "COMBAT FORECAST", x, y, 18, {255, 220, 120, 255});
     if (actionKind == ActionKind::Heal) {
         int amt = std::min(a.stats.mag + 10 + a.weapon.might, d.stats.hp - d.hp);
-        DrawText(d.name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
-        DrawText(TextFormat("HP %d -> %d", d.hp, d.hp + amt), x, y + 64, 20, kText);
+        uiText(d.name.c_str(), x, y + 34, 22, {130, 175, 255, 255});
+        uiText(TextFormat("HP %d -> %d", d.hp, d.hp + amt), x, y + 64, 20, kText);
         return;
     }
     Forecast f = computeForecast(map, a, a.x, a.y, d);
     int c1 = x + 70, c2 = x + 170;
-    DrawText(a.name.c_str(), c1, y + 30, 18, {130, 175, 255, 255});
-    DrawText(d.name.c_str(), c2, y + 30, 18, {255, 130, 130, 255});
+    uiText(a.name.c_str(), c1, y + 30, 18, {130, 175, 255, 255});
+    uiText(d.name.c_str(), c2, y + 30, 18, {255, 130, 130, 255});
     auto row = [&](const char* label, const char* va, const char* vd, int ry) {
-        DrawText(label, x, ry, 18, kDim);
-        DrawText(va, c1, ry, 20, kText);
-        DrawText(vd, c2, ry, 20, kText);
+        uiText(label, x, ry, 18, kDim);
+        uiText(va, c1, ry, 20, kText);
+        uiText(vd, c2, ry, 20, kText);
     };
     auto val = [](const SideStats& s, int v) { return s.canAttack ? TextFormat("%d", v) : "--"; };
     row("HP", TextFormat("%d", a.hp), TextFormat("%d", d.hp), y + 58);
@@ -2287,9 +3055,9 @@ void Game::drawForecast(int x, int y) const {
     row("Crit", crA.c_str(), crD.c_str(), y + 136);
 
     int tri = triangleBonus(a.weapon.type, d.weapon.type);
-    if (tri > 0) DrawText("Weapon advantage!", x, y + 170, 16, {120, 230, 140, 255});
-    if (tri < 0) DrawText("Weapon disadvantage", x, y + 170, 16, {240, 120, 120, 255});
-    if (a.weapon.effective & bit(d.moveType)) DrawText("Effective damage!", x, y + 190, 16, {255, 170, 90, 255});
+    if (tri > 0) uiText("Weapon advantage!", x, y + 170, 16, {120, 230, 140, 255});
+    if (tri < 0) uiText("Weapon disadvantage", x, y + 170, 16, {240, 120, 120, 255});
+    if (a.weapon.effective & bit(d.moveType)) uiText("Effective damage!", x, y + 190, 16, {255, 170, 90, 255});
 }
 
 void Game::drawPanel(int px) const {
@@ -2298,17 +3066,17 @@ void Game::drawPanel(int px) const {
     int x = px + 16;
 
     Color phaseColor = phase == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
-    if (surviveTurns > 0) DrawText(TextFormat("Turn %d/%d", turn, surviveTurns), x, 14, 22, kText);
-    else DrawText(TextFormat("Turn %d", turn), x, 14, 22, kText);
-    DrawText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x + 110, 18, 18, phaseColor);
-    DrawText(TextFormat("Goal: %s", objective.c_str()), x, 44, 16, kDim);
+    if (surviveTurns > 0) uiText(TextFormat("Turn %d/%d", turn, surviveTurns), x, 14, 22, kText);
+    else uiText(TextFormat("Turn %d", turn), x, 14, 22, kText);
+    uiText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x + 110, 18, 18, phaseColor);
+    uiText(TextFormat("Goal: %s", objective.c_str()), x, 44, 16, kDim);
 
     const TerrainInfo& ti = terrainInfo(map.at(cursorX, cursorY));
     DrawRectangle(x, 70, PANEL_W - 32, 30, {36, 40, 54, 255});
-    DrawRectangle(x + 6, 76, 18, 18, ti.color);
-    DrawText(ti.name, x + 32, 76, 18, kText);
+    DrawRectangle(x + 6, 76, 18, 18, tileColor(map.at(cursorX, cursorY)));
+    uiText(ti.name, x + 32, 76, 18, kText);
     std::string tstats = TextFormat("Def %d  Avo %d", ti.def, ti.avoid);
-    DrawText(tstats.c_str(), x + PANEL_W - 40 - MeasureText(tstats.c_str(), 16), 78, 16, kDim);
+    uiText(tstats.c_str(), x + PANEL_W - 40 - uiMeasure(tstats.c_str(), 16), 78, 16, kDim);
 
     int infoY = 118;
     if (state == State::Target) {
@@ -2324,7 +3092,7 @@ void Game::drawPanel(int px) const {
         if (!u.alive) continue;
         (u.team == Team::Player ? alivePlayers : aliveEnemies)++;
     }
-    DrawText(TextFormat("Allies %d   Enemies %d", alivePlayers, aliveEnemies), x, MAP_PX_H - 30, 16, kDim);
+    uiText(TextFormat("Allies %d   Enemies %d", alivePlayers, aliveEnemies), x, MAP_PX_H - 30, 16, kDim);
 }
 
 // Word-wraps text into a column; returns the y below the last line.
@@ -2332,14 +3100,14 @@ static int drawWrapped(const std::string& text, int x, int y, int maxW, int size
     std::string row, word;
     int lines = 0;
     auto flush = [&] {
-        if (lines++ < maxLines) DrawText(row.c_str(), x, y, size, c);
+        if (lines++ < maxLines) uiText(row.c_str(), x, y, size, c);
         if (lines <= maxLines) y += size + 4;
         row.clear();
     };
     for (size_t i = 0; i <= text.size(); ++i) {
         if (i == text.size() || text[i] == ' ') {
             std::string candidate = row.empty() ? word : row + " " + word;
-            if (MeasureText(candidate.c_str(), size) > maxW && !row.empty()) {
+            if (uiMeasure(candidate.c_str(), size) > maxW && !row.empty()) {
                 flush();
                 row = word;
             } else {
@@ -2355,9 +3123,9 @@ static int drawWrapped(const std::string& text, int x, int y, int maxW, int size
 }
 
 // Shrinks the font until the text fits the width (down to a floor), so names never spill out of the strip.
-static void drawFitted(const char* text, int x, int y, int maxW, int size, Color c) {
-    while (size > 12 && MeasureText(text, size) > maxW) --size;
-    DrawText(text, x, y, size, c);
+static void drawFitted(const char* text, int x, int y, int maxW, int size, Color c, int floor = 12) {
+    while (size > floor && uiMeasure(text, size) > maxW) --size;
+    uiText(text, x, y, size, c);
 }
 
 void Game::drawStrip(int px) const {
@@ -2366,16 +3134,16 @@ void Game::drawStrip(int px) const {
     int x = px + 10, w = STRIP_W - 20, y = 10;
 
     Color phaseColor = phase == Team::Player ? Color{120, 170, 255, 255} : Color{255, 120, 120, 255};
-    if (surviveTurns > 0) DrawText(TextFormat("Turn %d/%d", turn, surviveTurns), x, y, 22, kText);
-    else DrawText(TextFormat("Turn %d", turn), x, y, 22, kText);
-    DrawText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x, y + 26, 16, phaseColor);
+    if (surviveTurns > 0) uiText(TextFormat("Turn %d/%d", turn, surviveTurns), x, y, 22, kText);
+    else uiText(TextFormat("Turn %d", turn), x, y, 22, kText);
+    uiText(phase == Team::Player ? "Player Phase" : "Enemy Phase", x, y + 26, 16, phaseColor);
     y = drawWrapped(objective, x, y + 50, w, 14, kDim, 3) + 6;
 
     const TerrainInfo& ti = terrainInfo(map.at(cursorX, cursorY));
     DrawRectangle(x - 4, y, w + 8, 44, {36, 40, 54, 255});
-    DrawRectangle(x + 2, y + 6, 14, 14, ti.color);
+    DrawRectangle(x + 2, y + 6, 14, 14, tileColor(map.at(cursorX, cursorY)));
     drawFitted(ti.name, x + 22, y + 4, w - 24, 16, kText);
-    DrawText(TextFormat("Def %d  Avo %d", ti.def, ti.avoid), x + 2, y + 25, 14, kDim);
+    uiText(TextFormat("Def %d  Avo %d", ti.def, ti.avoid), x + 2, y + 25, 15, kDim);
     y += 56;
 
     int u = unitAt(cursorX, cursorY);
@@ -2385,28 +3153,28 @@ void Game::drawStrip(int px) const {
         const Unit& un = units[u];
         Color nameColor = un.team == Team::Player ? Color{130, 175, 255, 255} : Color{255, 130, 130, 255};
         drawFitted(un.name.c_str(), x, y, w, 22, nameColor);
-        drawFitted(un.className.c_str(), x, y + 26, w, 14, kDim);
-        DrawText(un.team == Team::Player ? TextFormat("Lv %d  EXP %d", un.level, un.exp) : TextFormat("Lv %d", un.level),
-                 x, y + 44, 14, kDim);
-        DrawText(TextFormat("HP %d/%d", un.hp, un.stats.hp), x, y + 66, 18, kText);
+        drawFitted(un.className.c_str(), x, y + 26, w, 15, kDim);
+        uiText(un.team == Team::Player ? TextFormat("Lv %d  EXP %d", un.level, un.exp) : TextFormat("Lv %d", un.level),
+                 x, y + 44, 15, kDim);
+        uiText(TextFormat("HP %d/%d", un.hp, un.stats.hp), x, y + 66, 18, kText);
         drawHpBar(static_cast<float>(x), static_cast<float>(y + 88), static_cast<float>(w), 8, un.hp, un.stats.hp);
         int sy = y + 104;
         for (int i = 1; i < kStatCount; ++i) {
             int col = (i - 1) % 2, row = (i - 1) / 2, sx = x + col * (w / 2 + 4);
-            DrawText(kStatNames[i], sx, sy + row * 19, 15, kDim);
-            DrawText(TextFormat("%d", un.stats.*kStatMembers[i]), sx + 34, sy + row * 19, 15, kText);
+            uiText(kStatNames[i], sx, sy + row * 19, 16, kDim);
+            uiText(TextFormat("%d", un.stats.*kStatMembers[i]), sx + 34, sy + row * 19, 16, kText);
         }
-        DrawText("Mov", x + w / 2 + 4, sy + 3 * 19, 15, kDim);
-        DrawText(TextFormat("%d", un.mov), x + w / 2 + 38, sy + 3 * 19, 15, kText);
+        uiText("Mov", x + w / 2 + 4, sy + 3 * 19, 15, kDim);
+        uiText(TextFormat("%d", movOf(un)), x + w / 2 + 38, sy + 3 * 19, 15, kText);
         int wy = sy + 4 * 19 + 6;
         const Weapon& wp = un.weapon;
         drawFitted(wp.name.c_str(), x, wy, w, 15, {240, 220, 150, 255});
         if (wp.type == WeaponType::Staff) {
-            DrawText(TextFormat("Heals %d", un.stats.mag + 10), x, wy + 19, 14, kDim);
+            uiText(TextFormat("Heals %d", un.stats.mag + 10 + wp.might), x, wy + 19, 15, kDim);
         } else {
-            DrawText(TextFormat("Mt %d  Hit %d", wp.might, wp.hit), x, wy + 19, 14, kDim);
-            if (wp.minRange == wp.maxRange) DrawText(TextFormat("Rng %d  Crt %d", wp.minRange, wp.crit), x, wy + 37, 14, kDim);
-            else DrawText(TextFormat("Rng %d-%d  Crt %d", wp.minRange, wp.maxRange, wp.crit), x, wy + 37, 14, kDim);
+            uiText(TextFormat("Mt %d  Hit %d", wp.might, wp.hit), x, wy + 19, 15, kDim);
+            if (wp.minRange == wp.maxRange) uiText(TextFormat("Rng %d  Crt %d", wp.minRange, wp.crit), x, wy + 37, 15, kDim);
+            else uiText(TextFormat("Rng %d-%d  Crt %d", wp.minRange, wp.maxRange, wp.crit), x, wy + 37, 15, kDim);
         }
         if (un.carrying >= 0) drawFitted(TextFormat("Carrying %s", units[un.carrying].name.c_str()), x, wy + 57, w, 14, {140, 220, 255, 255});
     }
@@ -2419,9 +3187,13 @@ void Game::drawStrip(int px) const {
         case State::Menu: hint = "Tap outside to go back"; break;
         case State::Target: hint = "Tap the target again to confirm. Tap away to go back."; break;
         case State::Combat: hint = sceneActive ? "Hold to fast-forward" : ""; break;
+        case State::Dialogue: hint = "Tap for more. Back skips."; break;
+        case State::LevelUp: case State::Victory: case State::Defeat: hint = "Tap to continue"; break;
+        case State::AITurn: hint = "Hold to fast-forward"; break;
         default: break;
     }
-    bool choosing = state == State::Selected || state == State::Menu || state == State::Target;
+    bool choosing = state == State::Selected || state == State::Menu || state == State::Target ||
+                    state == State::Dialogue || state == State::Victory;
     std::string text = choosing || message.empty() ? hint : message;
     int lines = 0;  // bottom-aligned: measure first
     {
@@ -2429,7 +3201,7 @@ void Game::drawStrip(int px) const {
         for (size_t i = 0; i <= text.size(); ++i) {
             if (i == text.size() || text[i] == ' ') {
                 std::string candidate = row.empty() ? word : row + " " + word;
-                if (MeasureText(candidate.c_str(), 14) > w && !row.empty()) { ++lines; row = word; }
+                if (uiMeasure(candidate.c_str(), 15) > w && !row.empty()) { ++lines; row = word; }
                 else row = candidate;
                 word.clear();
             } else {
@@ -2439,7 +3211,7 @@ void Game::drawStrip(int px) const {
         if (!row.empty()) ++lines;
     }
     lines = std::min(lines, 5);
-    drawWrapped(text, x, MAP_PX_H - 10 - lines * 18, w, 14, text == hint ? kDim : kText, 5);
+    drawWrapped(text, x, MAP_PX_H - 10 - lines * 19, w, 15, text == hint ? kDim : kText, 5);
 }
 
 void Game::drawBottomBar() const {
@@ -2457,14 +3229,14 @@ void Game::drawBottomBar() const {
         case State::Menu: help = "Up/Down or 1-9: choose   Z: confirm   X: back"; break;
         case State::Target: help = "Arrows: cycle targets   Z: confirm   X: back"; break;
         case State::LevelUp: help = "Z: continue"; break;
-        case State::Victory: help = over() ? "Z/Enter: play again" : "Z/Enter: next chapter"; break;
+        case State::Victory: help = "Z/Enter: continue"; break;
         case State::Dialogue: help = "Z: next   X: skip"; break;
         case State::Defeat: help = "Z/Enter: retry chapter"; break;
         default: break;
     }
     if (touchUI) help = "Tap Info for the compact view";  // no keyboard on the phone
-    DrawText(help, 16, y + 10, 18, kDim);
-    DrawText(message.c_str(), 16, y + 36, 18, kText);
+    uiText(help, 16, y + 10, 18, kDim);
+    uiText(message.c_str(), 16, y + 36, 18, kText);
 }
 
 void Game::drawLevelUp() const {
@@ -2501,8 +3273,8 @@ void Game::drawLevelUp() const {
         int col = i % 2, row = i / 2;
         int sx = static_cast<int>(r.x + 30 + col * 130), sy = static_cast<int>(r.y + 90 + row * 46);
         int gain = info.gains.*kStatMembers[i];
-        DrawText(kStatNames[i], sx, sy, 20, kDim);
-        DrawText(TextFormat("%d", u.stats.*kStatMembers[i]), sx + 46, sy, 20, kText);
+        uiText(kStatNames[i], sx, sy, 20, kDim);
+        uiText(TextFormat("%d", u.stats.*kStatMembers[i]), sx + 46, sy, 20, kText);
         float appear = lt - 0.3f - i * 0.07f;  // gains pop in one after another
         if (gain && appear > 0) {
             float k = smoothstep01(appear / 0.15f), size = 20 + 14 * (1 - k);
@@ -2545,7 +3317,7 @@ void Game::drawPhaseBanner() const {
     outlinedText(bannerText.c_str(), {tx, edgeY(cy - (opening ? 12 : 0), tx)}, 50, angle, WHITE, deep, 4);
     if (opening) outlinedText(chapterName.c_str(), {tx, edgeY(cy + 28, tx)}, 20, angle, bright, BLACK, 2);
     float g = std::sin(std::clamp((e - 0.3f) / 0.4f, 0.0f, 1.0f) * PI);
-    if (g > 0) sparkle({tx + MeasureText(bannerText.c_str(), 50) / 2.0f + 10, edgeY(cy - 30, tx + 200)}, 26 * g, Fade(WHITE, g));
+    if (g > 0) sparkle({tx + uiMeasure(bannerText.c_str(), 50) / 2.0f + 10, edgeY(cy - 30, tx + 200)}, 26 * g, Fade(WHITE, g));
 }
 
 void Game::drawBattleScene() const {
@@ -2573,13 +3345,67 @@ void Game::drawBattleScene() const {
             DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)},
                            {-drift, kGround + 34 - h, w, h}, {0, 0}, 0, fade(WHITE));
         }
+    } else if (chapter == kRedWorld) {
+        // A thin red sky with stars showing through it, two moons, and mesas on the horizon.
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({18, 10, 34, 255}), fade({214, 112, 78, 255}));
+        for (int i = 0; i < 50; ++i) DrawCircleV({hash01(i, 21) * kW, hash01(i, 22) * 170}, 0.8f + hash01(i, 23), fade(WHITE, 0.7f));
+        DrawCircleV({kW * 0.72f, 82}, 38, fade({232, 214, 196, 255}));
+        DrawCircleV({kW * 0.72f - 12, 74}, 7, fade({204, 184, 168, 255}));
+        DrawCircleV({kW * 0.72f + 13, 92}, 5, fade({204, 184, 168, 255}));
+        DrawCircleV({kW * 0.24f, 132}, 15, fade({196, 176, 214, 255}));
+        for (int i = 0; i < 8; ++i) {
+            float rx = i * 140.0f - 20, h = 36 + hash01(i, 24) * 70, w = 60 + hash01(i, 25) * 50;
+            fillQuad({rx, kGround}, {rx + w * 0.2f, kGround - h}, {rx + w * 0.9f, kGround - h}, {rx + w * 1.2f, kGround}, fade(i % 2 ? Color{134, 58, 48, 255} : Color{112, 46, 46, 255}));
+        }
+    } else if (chapter >= kArmoryChapter) {
+        // Underground or on the burning mountain: dark rock, lit by glowcaps below or by lava.
+        bool hot = chapter >= 10;
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade(hot ? Color{34, 12, 18, 255} : Color{12, 14, 26, 255}),
+                               fade(hot ? Color{190, 74, 34, 255} : Color{38, 62, 82, 255}));
+        for (int i = 0; i < 12; ++i) {  // far rock, rising and hanging
+            float rx = i * 95.0f - 20, up = 50 + hash01(i, 21) * 80, down = 40 + hash01(i, 22) * 90, w = 60 + hash01(i, 23) * 40;
+            Color rock = hot ? Color{70, 28, 28, 255} : Color{26, 34, 50, 255};
+            fillTri({rx - w, kGround}, {rx + w, kGround}, {rx, kGround - up}, fade(rock));
+            fillTri({rx - w * 0.5f, 0}, {rx + w * 0.5f, 0}, {rx + 8, down}, fade(shadeOf(rock, 0.7f)));
+        }
+        for (int i = 0; i < 26; ++i) {  // drifting embers, or spores
+            float life = std::fmod(sceneT * (0.15f + hash01(i, 31) * 0.2f) + hash01(i, 32), 1.0f);
+            DrawCircleV({hash01(i, 33) * kW + std::sin(sceneT + i) * 14, kGround - life * 280}, 1.5f + hash01(i, 34) * 2,
+                        fade(hot ? Color{255, 170, 70, 255} : Color{120, 240, 220, 255}, 0.8f * (1 - life)));
+        }
+    } else if (chapter == 7) {
+        // Inside the castle: a dark hall, a row of columns, red banners and torchlight.
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({30, 22, 38, 255}), fade({84, 58, 74, 255}));
+        for (int i = 0; i < 6; ++i) {
+            float cx = 40 + i * 192.0f, flick = 1 + 0.08f * std::sin(sceneT * 11 + i * 2);
+            DrawRectangleGradientH(static_cast<int>(cx), 0, 44, static_cast<int>(kGround), fade({116, 100, 122, 255}), fade({62, 50, 70, 255}));
+            DrawRectangleRec({cx - 8, kGround - 16, 60, 16}, fade({96, 82, 102, 255}));
+            float bx = cx + 86;
+            DrawRectangleRec({bx, 0, 58, 150}, fade({134, 30, 42, 255}));
+            fillTri({bx, 150}, {bx + 58, 150}, {bx + 29, 184}, fade({134, 30, 42, 255}));
+            DrawPoly({bx + 29, 84}, 4, 17, 0, fade({226, 180, 80, 255}));
+            DrawCircleGradient({cx + 22, 128}, 74 * flick, fade({255, 170, 70, 255}, 0.4f), fade({255, 170, 70, 255}, 0));
+            fillTri({cx + 14, 134}, {cx + 30, 134}, {cx + 22 + std::sin(sceneT * 8 + i) * 3, 104}, fade({255, 214, 110, 255}));
+        }
     } else {
-        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({34, 44, 86, 255}),
-                               fade({126, 156, 206, 255}));
-        for (int i = 0; i < 7; ++i) {  // distant hills
-            float hx = i * 180.0f - 60, hw = 260;
-            DrawEllipse(static_cast<int>(hx + hw / 2), static_cast<int>(kGround), hw / 2, 60 + (i % 3) * 18.0f,
-                        fade({70, 96, 120, 255}));
+        bool ruin = chapter == 1, dusk = chapter == 6;  // the burned city under a brown sky; the outer walls at dusk
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround),
+                               fade(ruin ? Color{58, 44, 44, 255} : dusk ? Color{34, 26, 74, 255} : Color{34, 44, 86, 255}),
+                               fade(ruin ? Color{204, 142, 98, 255} : dusk ? Color{230, 128, 122, 255} : Color{126, 156, 206, 255}));
+        if (ruin || dusk) {
+            for (int i = 0; i < 12; ++i) {  // broken chimneys, or the wall and its towers
+                float hx = i * 96.0f - 20, h = ruin ? 30 + hash01(i, 26) * 120 : i % 3 == 0 ? 150.0f : 84.0f, w = ruin ? 40 + hash01(i, 27) * 40 : 98;
+                Color c = ruin ? Color{66, 50, 50, 255} : Color{58, 46, 88, 255};
+                DrawRectangleRec({hx, kGround - h, w, h}, fade(c));
+                if (ruin) fillTri({hx, kGround - h}, {hx + w * 0.6f, kGround - h}, {hx, kGround - h - 24}, fade(c));
+                else for (int k = 0; k < 4; ++k) DrawRectangleRec({hx + k * 25.0f, kGround - h - 12, 14, 12}, fade(c));
+            }
+        } else {
+            for (int i = 0; i < 7; ++i) {  // distant hills
+                float hx = i * 180.0f - 60, hw = 260;
+                DrawEllipse(static_cast<int>(hx + hw / 2), static_cast<int>(kGround), hw / 2, 60 + (i % 3) * 18.0f,
+                            fade({70, 96, 120, 255}));
+            }
         }
     }
     auto shade = [](Color c, float k) {
@@ -2588,7 +3414,7 @@ void Game::drawBattleScene() const {
     };
     for (int side = 0; side < 2; ++side) {
         const Unit& u = units[side == 0 ? left : right];
-        Color g = terrainInfo(map.at(u.x, u.y)).color;
+        Color g = tileColor(map.at(u.x, u.y));
         float x0 = side == 0 ? 0 : kW / 2, home = side == 0 ? kHomeL : kHomeR;
         DrawRectangleGradientV(static_cast<int>(x0), static_cast<int>(kGround), static_cast<int>(kW / 2),
                                static_cast<int>(kH - kGround), fade(shade(g, 0.8f)), fade(shade(g, 0.45f)));
@@ -2669,7 +3495,7 @@ void Game::drawBattleScene() const {
                         // The art flies right with the ball at its right end; flip to fly left.
                         DrawTexturePro(fireball, {f * fw, 0, dir > 0 ? fw : -fw, fh},
                                        {px - (dir > 0 ? fw * sc * 0.8f : fw * sc * 0.2f), py - fh * sc / 2, fw * sc, fh * sc},
-                                       {0, 0}, 0, fade(units[striker].weapon.name == "Flux" ? Color{190, 110, 255, 255} : WHITE));
+                                       {0, 0}, 0, fade((units[striker].weapon.name.rfind("Flux", 0) == 0 || units[striker].weapon.name.rfind("Nocturne", 0) == 0) ? Color{190, 110, 255, 255} : WHITE));
                     } else {
                         DrawCircleV({px, py}, 20, fade({255, 140, 40, 255}, 0.35f));
                         DrawCircleV({px, py}, 11, fade({255, 190, 60, 255}));
@@ -2708,9 +3534,9 @@ void Game::drawBattleScene() const {
                 Color c = !s->hit ? Color{220, 220, 230, 255} : s->crit ? Color{255, 200, 40, 255} : WHITE;
                 int size = s->crit ? 44 : 36, y = static_cast<int>(chest - 120 - since * 40);
                 float a = 1 - smooth((since - 0.5f) / 0.3f);
-                int w = MeasureText(text, size);
-                DrawText(text, static_cast<int>(vx) - w / 2 + 3, y + 3, size, fade(BLACK, a));
-                DrawText(text, static_cast<int>(vx) - w / 2, y, size, fade(c, a));
+                int w = uiMeasure(text, size);
+                uiText(text, static_cast<int>(vx) - w / 2 + 3, y + 3, size, fade(BLACK, a));
+                uiText(text, static_cast<int>(vx) - w / 2, y, size, fade(c, a));
                 if (s->crit && s->hit) drawTextCentered("CRITICAL!", static_cast<int>(vx), y - 34, 26, fade({255, 120, 60, 255}, a));
             }
         }
@@ -2733,19 +3559,19 @@ void Game::drawBattleScene() const {
         DrawRectangleRounded(r, 0.1f, 6, fade(base, 0.95f));
         DrawRectangleRoundedLinesEx(r, 0.1f, 6, 3, fade({235, 225, 190, 255}));
         int x = static_cast<int>(r.x + 18), y = static_cast<int>(r.y + 12);
-        DrawText(u.name.c_str(), x, y, 28, fade(kText));
-        DrawText(u.weapon.name.c_str(), x, y + 34, 18, fade({240, 220, 150, 255}));
+        uiText(u.name.c_str(), x, y, 28, fade(kText));
+        uiText(u.weapon.name.c_str(), x, y + 34, 18, fade({240, 220, 150, 255}));
         auto stat = [&](const char* label, std::string v, int col) {
             int cx = x + 260 + col * 76;
-            DrawText(label, cx, y + 2, 16, fade(kDim));
-            DrawText(v.c_str(), cx, y + 22, 24, fade(kText));
+            uiText(label, cx, y + 2, 16, fade(kDim));
+            uiText(v.c_str(), cx, y + 22, 24, fade(kText));
         };
         auto num = [&](int v) { return st.canAttack ? std::to_string(v) : std::string("--"); };
         stat("HIT", num(st.hit), 0);
         stat("DMG", num(st.damage) + (st.canAttack && st.doubles ? "x2" : ""), 1);
         stat("CRT", num(st.crit), 2);
         int hp = static_cast<int>(std::ceil(shown));
-        DrawText(TextFormat("HP %2d", hp), x, y + 70, 28, fade(kText));
+        uiText(TextFormat("HP %2d", hp), x, y + 70, 28, fade(kText));
         if (vis > 0.99f) drawHpBar(static_cast<float>(x + 110), static_cast<float>(y + 76), r.width - 150, 16, hp, u.stats.hp);
     }
 }
@@ -2805,6 +3631,19 @@ void Game::drawCutIn(float ct, int striker, bool fromRight) const {
 
 void Game::draw() const {
     DrawRectangle(0, 0, SCREEN_W, SCREEN_H, kPanelBg);  // not ClearBackground: main letterboxes around us
+    switch (state) {  // pages that replace the map entirely
+        case State::Prep: drawPrep(); return;
+        case State::Choice: drawChoice(); return;
+        case State::Epilogue: drawEpilogue(); return;
+        case State::TheEnd: drawTheEnd(); return;
+        case State::Chapters: drawChapters(); return;
+        case State::Dialogue:
+            if (stage == Stage::Map) break;
+            drawStage(stage);
+            drawDialogue();
+            return;
+        default: break;
+    }
     rlPushMatrix();
     if (shake > 0) {
         float t = static_cast<float>(GetTime()), k = std::min(shake, 0.5f) * 18;
@@ -2814,6 +3653,7 @@ void Game::draw() const {
         for (int x = 0; x < map.w; ++x) drawTile(x, y);
     drawHighlights();
     drawUnits();
+    drawWeather();
     drawCursor();
     drawMenu();
     drawCombatHud();
@@ -2869,10 +3709,13 @@ void Game::draw() const {
 void Game::drawDialogue() const {
     if (state != State::Dialogue || dialogueIndex >= dialogue.size()) return;
     const Line& line = dialogue[dialogueIndex];
-    float h = 150, w = MAP_PX_W - 40.0f;
-    Rectangle r{20, 14, w, h};  // top of the map: armies deploy along the bottom
-    DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.25f));
-    drawPetals(static_cast<float>(GetTime()), MAP_PX_W, MAP_PX_H, 0.85f);
+    bool staged = stage != Stage::Map;
+    float h = 150, w = (staged ? viewWidth() : MAP_PX_W) - 40.0f;
+    Rectangle r{20, staged ? viewHeight() - h - 14 : 14, w, h};  // over the map: at the top, as armies deploy along the bottom
+    if (!staged) {
+        DrawRectangle(0, 0, MAP_PX_W, MAP_PX_H, Fade(BLACK, 0.25f));
+        if (chapter < kArmoryChapter) drawPetals(static_cast<float>(GetTime()), MAP_PX_W, MAP_PX_H, 0.85f);
+    }
     // Excited lines ("!") jolt the box; trailing-off ones ("...") don't.
     bool excited = line.text.find('!') != std::string::npos;
     bool uneasy = line.text.find("...") != std::string::npos || line.text.find('?') != std::string::npos;
@@ -2881,20 +3724,24 @@ void Game::drawDialogue() const {
     DrawRectangleRoundedLinesEx(r, 0.08f, 8, 2, {180, 190, 230, 255});
 
     // Portrait: the speaker's own sprite, standing in a framed window on the left.
-    int speaker = -1;
-    for (size_t i = 0; i < units.size(); ++i)
-        if (!line.speaker.empty() && units[i].name == line.speaker && units[i].alive) speaker = static_cast<int>(i);
+    std::string cls = classOf(line.speaker);
+    bool foe = false;
+    for (const Unit& u : units) foe |= u.name == line.speaker && u.team == Team::Enemy;
     float textX = r.x + 24;
-    if (speaker >= 0) {
+    if (!cls.empty() && !staged) {
         Rectangle pf{r.x + 12, r.y + 12, 120, h - 24};
-        Color team = units[speaker].team == Team::Player ? Color{40, 70, 140, 255} : Color{120, 40, 40, 255};
+        Color team = foe ? Color{120, 40, 40, 255} : Color{40, 70, 140, 255};
         DrawRectangleRec(pf, team);
         DrawRectangleLinesEx(pf, 2, {220, 200, 150, 255});
         BeginScissorMode(static_cast<int>(pf.x), static_cast<int>(pf.y), static_cast<int>(pf.width),
                          static_cast<int>(pf.height));
         // A little hop when the line is exclaimed.
         float hop = excited ? std::fabs(std::sin(std::min(dialogueT, 0.36f) * PI / 0.18f)) * 8 : 0;
-        drawUnitSprite(speaker, {pf.x + pf.width / 2, pf.y + pf.height + 14 - hop}, 1.15f, false, WHITE, true);
+        // Tall figures stand lower in the frame, so it's always the face that shows.
+        float feet = pf.y + pf.height + 14;
+        if (auto it = sprites.find(cls); it != sprites.end())
+            feet = std::max(feet, pf.y + 10 + it->second.tall * it->second.size * it->second.battleScale * 1.15f);
+        drawSprite(cls, {"idle", static_cast<float>(GetTime())}, 0, {pf.x + pf.width / 2, feet - hop}, 1.15f, false, WHITE, true);
         EndScissorMode();
         // Anime emotes: a burst for shouts, a sweat drop for unease.
         Vector2 em{pf.x + pf.width - 14, pf.y + 18};
@@ -2917,12 +3764,11 @@ void Game::drawDialogue() const {
     }
     if (!line.speaker.empty()) {
         // Name tag: a slanted ribbon in the speaker's colours.
-        bool enemy = speaker >= 0 && units[speaker].team == Team::Enemy;
-        Color tag = enemy ? Color{150, 34, 44, 255} : Color{40, 80, 170, 255};
-        float tw = static_cast<float>(MeasureText(line.speaker.c_str(), 22)) + 28, ty = r.y + 10;
+        Color tag = foe || line.speaker == "The Crown" ? Color{150, 34, 44, 255} : Color{40, 80, 170, 255};
+        float tw = static_cast<float>(uiMeasure(line.speaker.c_str(), 22)) + 28, ty = r.y + 10;
         fillQuad({textX - 6, ty + 28}, {textX + 4, ty}, {textX + tw + 4, ty}, {textX + tw - 6, ty + 28}, tag);
         DrawLineEx({textX - 6, ty + 30}, {textX + tw - 6, ty + 30}, 2, {255, 220, 120, 255});
-        DrawText(line.speaker.c_str(), static_cast<int>(textX + 10), static_cast<int>(ty + 4), 22, {255, 236, 170, 255});
+        uiText(line.speaker.c_str(), static_cast<int>(textX + 10), static_cast<int>(ty + 4), 22, {255, 236, 170, 255});
     }
 
     // Type the text out, wrapping on word boundaries.
@@ -2931,14 +3777,14 @@ void Game::drawDialogue() const {
     float maxW = r.x + r.width - 20 - textX, y = r.y + (line.speaker.empty() ? 30 : 48);
     std::string row, word;
     auto flush = [&] {
-        DrawText(row.c_str(), static_cast<int>(textX), static_cast<int>(y), 20, kText);
-        y += 26;
+        uiText(row.c_str(), static_cast<int>(textX), static_cast<int>(y), 22, kText);
+        y += 28;
         row.clear();
     };
     for (size_t i = 0; i <= text.size(); ++i) {
         if (i == text.size() || text[i] == ' ') {
             std::string candidate = row.empty() ? word : row + " " + word;
-            if (MeasureText(candidate.c_str(), 20) > maxW && !row.empty()) {
+            if (uiMeasure(candidate.c_str(), 22) > maxW && !row.empty()) {
                 flush();
                 row = word;
             } else {
@@ -2982,7 +3828,260 @@ void Game::drawHelp() const {
     drawTextCentered("CONTROLS", static_cast<int>(r.x + w / 2), static_cast<int>(r.y + 14), 24, {255, 220, 120, 255});
     for (int i = 0; i < n; ++i) {
         int y = static_cast<int>(r.y + 52 + i * 26);
-        DrawText(rows[i][0], static_cast<int>(r.x + 24), y, 18, {255, 220, 120, 255});
-        DrawText(rows[i][1], static_cast<int>(r.x + 230), y, 18, kText);
+        uiText(rows[i][0], static_cast<int>(r.x + 24), y, 18, {255, 220, 120, 255});
+        uiText(rows[i][1], static_cast<int>(r.x + 230), y, 18, kText);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Full-screen pages: camp, party select, the ending, chapter select
+// ---------------------------------------------------------------------------
+
+void Game::drawStage(Stage where) const {
+    float W = static_cast<float>(viewWidth()), H = static_cast<float>(viewHeight()), t = static_cast<float>(GetTime());
+    int iw = viewWidth(), ih = viewHeight();
+    float ground = 300, feet = 336;
+    if (where == Stage::Camp) {
+        bool under = chapter == 8 || chapter == 9;  // camped below the surface: rock overhead instead of stars
+        bool red = chapter == kRedWorld;
+        DrawRectangleGradientV(0, 0, iw, static_cast<int>(ground), under ? Color{10, 10, 18, 255} : red ? Color{16, 8, 30, 255} : Color{10, 14, 40, 255},
+                               under ? Color{40, 36, 44, 255} : red ? Color{130, 58, 54, 255} : Color{44, 50, 92, 255});
+        for (int i = 0; i < 70 && !under; ++i) {
+            float tw = 0.5f + 0.5f * std::sin(t * (1 + hash01(i, 3)) + i);
+            DrawCircleV({hash01(i, 1) * W, hash01(i, 2) * 230}, 0.8f + hash01(i, 4), Fade(WHITE, 0.3f + 0.6f * tw));
+        }
+        if (!under) {
+            DrawCircleV({W * 0.82f, 66}, 24, {240, 238, 214, 255});
+            if (red) DrawCircleV({W * 0.2f, 120}, 11, {196, 176, 214, 255});
+            else DrawCircleV({W * 0.82f + 9, 60}, 20, {16, 20, 48, 255});
+        }
+        for (int i = 0; i < 11; ++i) {
+            float x = i * W / 10, r = 40 + hash01(i, 11) * 70;
+            fillTri({x - 90, ground}, {x + 90, ground}, {x, ground - r}, under ? Color{22, 20, 30, 255} : red ? Color{70, 28, 38, 255} : Color{20, 26, 54, 255});
+            if (under) fillTri({x - 50, 0}, {x + 50, 0}, {x + 12, r}, {20, 18, 28, 255});
+        }
+        DrawRectangleGradientV(0, static_cast<int>(ground), iw, ih - static_cast<int>(ground), under ? Color{48, 42, 46, 255} : red ? Color{120, 58, 44, 255} : Color{34, 46, 44, 255}, {12, 14, 22, 255});
+        // The fire: a warm pool of light, logs, and tongues of flame.
+        float fl = 1 + 0.06f * std::sin(t * 9) + 0.04f * std::sin(t * 23);
+        BeginBlendMode(BLEND_ADDITIVE);
+        for (int i = 5; i > 0; --i) DrawEllipse(iw / 2, static_cast<int>(feet), 62.0f * i * fl, 20.0f * i * fl, Fade({255, 120, 40, 255}, 0.075f));
+        for (int i = 0; i < 9; ++i) {
+            float life = std::fmod(t * (0.9f + hash01(i, 51) * 0.7f) + hash01(i, 52), 1.0f);
+            float x = W / 2 + (hash01(i, 53) - 0.5f) * 34 * (1 - life), w = 13 * (1 - life * 0.7f), y = feet + 2 - life * 34;
+            fillTri({x - w, y}, {x + w, y}, {x + std::sin(t * 8 + i) * 6, y - 30 * (1 - life * 0.4f)}, Fade({255, static_cast<unsigned char>(170 - 90 * life), 50, 255}, 0.6f * (1 - life)));
+        }
+        for (int i = 0; i < 14; ++i) {
+            float life = std::fmod(t * (0.25f + hash01(i, 61) * 0.2f) + hash01(i, 62), 1.0f);
+            DrawCircleV({W / 2 + std::sin(t + i * 2) * 26 * life + (hash01(i, 63) - 0.5f) * 30, feet - 30 - life * 190}, 1.6f, Fade({255, 180, 80, 255}, 1 - life));
+        }
+        EndBlendMode();
+        DrawLineEx({W / 2 - 24, feet + 7}, {W / 2 + 20, feet}, 7, {74, 48, 34, 255});
+        DrawLineEx({W / 2 + 24, feet + 7}, {W / 2 - 20, feet}, 7, {92, 60, 40, 255});
+    } else if (where == Stage::Dawn) {
+        DrawRectangleGradientV(0, 0, iw, static_cast<int>(ground), {92, 120, 184, 255}, {255, 206, 150, 255});
+        BeginBlendMode(BLEND_ADDITIVE);
+        for (int i = 6; i > 0; --i) DrawCircleV({W * 0.5f, ground - 24}, 36.0f * i + 3 * std::sin(t + i), Fade({255, 190, 110, 255}, 0.10f));
+        EndBlendMode();
+        DrawCircleV({W * 0.5f, ground - 24}, 34, {255, 246, 214, 255});
+        for (int layer = 0; layer < 3; ++layer) {
+            Color hill[] = {{150, 130, 160, 255}, {112, 118, 134, 255}, {84, 122, 96, 255}};
+            for (int i = 0; i < 9; ++i) {
+                float x = (i + 0.4f * layer) * W / 8, r = 100 - layer * 26 + hash01(i, 70 + layer) * 40;
+                if (layer < 2) {
+                    fillTri({x - 120, ground}, {x + 120, ground}, {x, ground - r}, hill[layer]);
+                    if (!layer) fillTri({x - 30, ground - r * 0.75f}, {x + 30, ground - r * 0.75f}, {x, ground - r}, {246, 240, 246, 255});
+                } else {
+                    DrawEllipse(static_cast<int>(x), static_cast<int>(ground + 8), 130, r * 0.7f, hill[2]);
+                }
+            }
+        }
+        DrawRectangleGradientV(0, static_cast<int>(ground), iw, ih - static_cast<int>(ground), {124, 170, 92, 255}, {60, 96, 62, 255});
+        drawPetals(t, W, H, 1, 34);
+    } else {  // Ember: the mountain's heart, and the crown
+        DrawRectangleGradientV(0, 0, iw, static_cast<int>(ground), {16, 8, 16, 255}, {120, 40, 26, 255});
+        for (int i = 0; i < 11; ++i) {
+            float x = i * W / 10, r = 50 + hash01(i, 81) * 100;
+            fillTri({x - 70, 0}, {x + 70, 0}, {x + 10, r}, {22, 12, 20, 255});
+            fillTri({x - 80, ground}, {x + 80, ground}, {x, ground - r * 0.7f}, {48, 20, 24, 255});
+        }
+        DrawRectangleGradientV(0, static_cast<int>(ground), iw, ih - static_cast<int>(ground), {70, 40, 38, 255}, {20, 12, 18, 255});
+        for (int i = 0; i < 24; ++i) {
+            float life = std::fmod(t * (0.1f + hash01(i, 91) * 0.15f) + hash01(i, 92), 1.0f);
+            DrawCircleV({hash01(i, 93) * W + std::sin(t + i) * 16, ground + 40 - life * 320}, 1.6f + hash01(i, 94), Fade({255, 160, 60, 255}, 1 - life));
+        }
+        if (state == State::Choice || (state == State::Dialogue && !dialogue.empty())) {
+            // A small iron ring and its flame. It gutters out for good in the breaking scene.
+            bool out = false;
+            for (size_t i = 0; i <= dialogueIndex && i < dialogue.size(); ++i) out |= dialogue[i].text.find("the fire goes out") != std::string::npos;
+            Vector2 c{W * 0.5f, 214 + 5 * std::sin(t * 1.4f)};
+            if (!out) {
+                BeginBlendMode(BLEND_ADDITIVE);
+                for (int i = 5; i > 0; --i) DrawCircleV(c, 20.0f * i + 4 * std::sin(t * 3 + i), Fade({90, 140, 255, 255}, 0.10f));
+                for (int i = 0; i < 7; ++i) {
+                    float life = std::fmod(t * 1.1f + hash01(i, 97), 1.0f), x = c.x + (i - 3) * 9.0f;
+                    fillTri({x - 7 * (1 - life), c.y - 8}, {x + 7 * (1 - life), c.y - 8}, {x + std::sin(t * 7 + i) * 4, c.y - 20 - 36 * life}, Fade({120, 180, 255, 255}, 0.8f * (1 - life)));
+                }
+                EndBlendMode();
+            }
+            Color iron = out ? Color{70, 66, 70, 255} : Color{150, 156, 190, 255};
+            DrawRectangleRec({c.x - 34, c.y - 4, 68, 14}, iron);
+            for (int i = 0; i < 5; ++i) fillTri({c.x - 34 + i * 13.6f, c.y - 3}, {c.x - 20.4f + i * 13.6f, c.y - 3}, {c.x - 27.2f + i * 13.6f, c.y - 20}, iron);
+            if (out) DrawLineEx({c.x - 2, c.y - 20}, {c.x + 5, c.y + 12}, 4, {16, 10, 16, 255});
+        }
+    }
+    if (state == State::Dialogue) drawStageCast(feet);
+}
+
+void Game::drawStageCast(float feetY) const {
+    // Everyone who speaks in this conversation, in order of appearance, gathered on alternate sides.
+    std::vector<std::string> cast;
+    for (const Line& l : dialogue)
+        if (!classOf(l.speaker).empty() && l.speaker != "King Rowan" && std::find(cast.begin(), cast.end(), l.speaker) == cast.end())
+            cast.push_back(l.speaker);
+    float W = static_cast<float>(viewWidth()), gap = cast.size() > 4 ? 82.0f : 118.0f, first = cast.size() > 4 ? 100.0f : 128.0f;
+    const std::string& talking = dialogue[dialogueIndex].speaker;
+    for (int pass = 0; pass < 2; ++pass) {  // the speaker last, so they're in front
+        for (size_t i = 0; i < cast.size(); ++i) {
+            bool on = cast[i] == talking;
+            if (on != (pass == 1)) continue;
+            float side = i % 2 ? 1.0f : -1.0f;
+            float x = W / 2 + side * (first + gap * static_cast<float>(i / 2)), y = feetY + (i / 2) % 2 * 10;
+            bool excited = on && dialogue[dialogueIndex].text.find('!') != std::string::npos;
+            float hop = excited ? std::fabs(std::sin(std::min(dialogueT, 0.36f) * PI / 0.18f)) * 10 : 0;
+            Color tint = on || talking.empty() ? WHITE : Color{150, 150, 170, 255};
+            DrawEllipse(static_cast<int>(x), static_cast<int>(y), 42, 8, Fade(BLACK, 0.35f));
+            drawSprite(classOf(cast[i]), {"idle", static_cast<float>(GetTime()) + i * 0.37f}, i * 0.37f, {x, y - hop}, on ? 1.42f : 1.3f, side > 0, tint, true);
+        }
+    }
+}
+
+void Game::drawTouchHint(const char* text) const {
+    if (std::fmod(GetTime(), 1.4) < 1.0) drawTextCentered(text, viewWidth() / 2, viewHeight() - 24, 16, Fade(WHITE, 0.75f));
+}
+
+void Game::drawPrep() const {
+    int limit = deployMax, count = pickedCount();
+    DrawRectangleGradientV(0, 0, viewWidth(), viewHeight(), {26, 30, 56, 255}, {14, 16, 28, 255});
+    uiText(chapterName.c_str(), 14, 8, 24, {255, 220, 120, 255});
+    uiText("Choose who goes. The rest hold the camp.", 14, 36, 15, kDim);
+    const char* tally = TextFormat("%d / %d", count, limit);
+    uiText(tally, viewWidth() - 16 - uiMeasure(tally, 30), 14, 30, count == limit ? Color{130, 230, 150, 255} : kText);
+    for (size_t i = 0; i < roster.size(); ++i) {
+        const Unit& u = roster[i];
+        Rectangle r = prepCard(static_cast<int>(i));
+        bool in = prepPick[i], cur = static_cast<int>(i) == prepIndex;
+        DrawRectangleRounded(r, 0.12f, 6, in ? Color{44, 74, 150, 255} : Color{32, 34, 48, 255});
+        BeginScissorMode(static_cast<int>(r.x), static_cast<int>(r.y), static_cast<int>(r.width), static_cast<int>(r.height));
+        drawSprite(u.className, {in ? "idle" : "still", static_cast<float>(GetTime())}, i * 0.37f, {r.x + 27, r.y + r.height - 4}, 0.56f, false, in ? WHITE : Color{120, 120, 135, 255}, false);
+        EndScissorMode();
+        int x = static_cast<int>(r.x) + 56, w = static_cast<int>(r.width) - 60;
+        drawFitted(u.name.c_str(), x, static_cast<int>(r.y) + 8, w, 18, in ? WHITE : kDim);
+        drawFitted(u.className.c_str(), x, static_cast<int>(r.y) + 32, w - 2, 12, in ? Color{190, 205, 240, 255} : kDim, 9);
+        uiText(TextFormat("Lv %d", u.level), x, static_cast<int>(r.y) + 50, 14, in ? Color{190, 205, 240, 255} : kDim);
+        uiText(weaponTypeName(u.weapon.type), x, static_cast<int>(r.y) + 68, 13, {230, 210, 150, static_cast<unsigned char>(in ? 255 : 150)});
+        if (in || cur) DrawRectangleRoundedLinesEx(r, 0.12f, 6, cur && !touchUI ? 3 : 2, cur && !touchUI ? Color{255, 220, 120, 255} : Color{120, 170, 255, 255});
+    }
+    const Unit& u = roster[prepIndex];
+    int y = 456;
+    uiText(TextFormat("%s   HP %d   Str %d   Mag %d   Skl %d   Spd %d", u.name.c_str(), u.stats.hp, u.stats.str, u.stats.mag, u.stats.skl, u.stats.spd), 14, y, 17, kText);
+    uiText(TextFormat("Def %d   Res %d   Mov %d   %s, Mt %d", u.stats.def, u.stats.res, u.mov, u.weapon.name.c_str(), u.weapon.might), 14, y + 26, 17, kDim);
+    Rectangle b = prepButton();
+    DrawRectangleRounded(b, 0.25f, 8, {190, 120, 40, 255});
+    DrawRectangleRoundedLinesEx(b, 0.25f, 8, 2, {255, 226, 150, 255});
+    drawTextCentered("March!", static_cast<int>(b.x + b.width / 2), static_cast<int>(b.y + (touchUI ? 18 : 10)), 28, WHITE);
+    if (!touchUI) drawTextCentered("P", static_cast<int>(b.x + b.width / 2), static_cast<int>(b.y + 42), 14, {255, 236, 200, 255});
+}
+
+void Game::drawChoice() const {
+    drawStage(Stage::Ember);
+    float W = static_cast<float>(viewWidth()), a = smoothstep01(screenT / 0.6f);
+    drawSprite(classOf("Rowan"), {"idle", static_cast<float>(GetTime())}, 0, {W * 0.5f - 130, 326}, 1.4f, false, WHITE, true);
+    outlinedText(visionSeen ? "It is still warm." : "The crown is waiting.", {W / 2, 60}, 34, 0, Fade({255, 236, 200, 255}, a), Fade(BLACK, a), 3);
+    const char* title[] = {"Take the crown", "Break the crown"};
+    const char* sub[] = {visionSeen ? "No. Not this." : "No more winters.", "It's only a needle."};
+    for (int i = 0; i < 2; ++i) {
+        Rectangle r = choiceButton(i);
+        bool dead = i == 0 && visionSeen, cur = choiceIndex == i;
+        Color fill = i == 0 ? Color{40, 60, 130, 255} : Color{130, 72, 30, 255};
+        DrawRectangleRounded(r, 0.18f, 8, Fade(dead ? Color{36, 32, 40, 255} : fill, 0.95f * a));
+        DrawRectangleRoundedLinesEx(r, 0.18f, 8, cur ? 4 : 2, Fade(cur ? Color{255, 226, 120, 255} : Color{230, 220, 200, 255}, dead ? 0.3f * a : a));
+        int cx = static_cast<int>(r.x + r.width / 2), y = static_cast<int>(r.y);
+        drawTextCentered(title[i], cx, y + 26, 30, Fade(WHITE, dead ? 0.35f * a : a));
+        drawTextCentered(sub[i], cx, y + 68, 18, Fade({255, 236, 200, 255}, dead ? 0.35f * a : 0.85f * a));
+    }
+}
+
+void Game::drawEpilogue() const {
+    drawStage(Stage::Dawn);
+    float W = static_cast<float>(viewWidth()), H = static_cast<float>(viewHeight());
+    DrawRectangle(0, 0, viewWidth(), viewHeight(), Fade({40, 26, 40, 255}, 0.35f));
+    float w = (W - 48) / 2;
+    for (size_t k = 0; k < 2 && epiloguePage + k < roster.size(); ++k) {
+        const Unit& u = roster[epiloguePage + k];
+        Epilogue e = epilogueFor(u.name);
+        float a = smoothstep01((screenT - 0.25f * k) / 0.5f);
+        bool alone = k == 0 && epiloguePage + 1 >= roster.size();
+        Rectangle r{alone ? (W - w) / 2 : 16 + k * (w + 16), 18 + 14 * (1 - a), w, H - 60};
+        DrawRectangleRounded(r, 0.05f, 8, Fade({250, 240, 218, 255}, 0.96f * a));
+        DrawRectangleRoundedLinesEx(r, 0.05f, 8, 3, Fade({170, 120, 60, 255}, a));
+        int cx = static_cast<int>(r.x + w / 2), x = static_cast<int>(r.x + 22);
+        DrawEllipse(cx, static_cast<int>(r.y + 196), 84, 14, Fade({200, 170, 120, 255}, 0.6f * a));
+        drawSprite(u.className, {"idle", static_cast<float>(GetTime())}, k * 0.5f, {r.x + w / 2, r.y + 196}, 1.35f, k == 1, Fade(WHITE, a), true);
+        drawTextCentered(u.name.c_str(), cx, static_cast<int>(r.y + 218), 30, Fade({90, 40, 30, 255}, a));
+        drawTextCentered(e.title, cx, static_cast<int>(r.y + 254), 18, Fade({160, 100, 40, 255}, a));
+        DrawLineEx({r.x + 60, r.y + 280}, {r.x + w - 60, r.y + 280}, 1.5f, Fade({200, 160, 100, 255}, a));
+        drawWrapped(e.text, x, static_cast<int>(r.y + 292), static_cast<int>(w) - 44, 18, Fade({60, 44, 44, 255}, a));
+    }
+    drawTouchHint(touchUI ? "Tap to turn the page" : "Z: turn the page");
+}
+
+void Game::drawTheEnd() const {
+    drawStage(Stage::Dawn);
+    float W = static_cast<float>(viewWidth()), a = smoothstep01(screenT / 1.2f);
+    // The whole army, all together: tall rows at the back, Rowan front and centre.
+    std::vector<const Unit*> line;
+    for (const Unit& u : roster) if (!u.isLord) line.push_back(&u);
+    int perRow = 9, n = static_cast<int>(line.size()), rows = (n + perRow - 1) / perRow;
+    for (int row = rows - 1; row >= 0; --row) {
+        int from = row * perRow, cnt = std::min(perRow, n - from);
+        for (int i = 0; i < cnt; ++i) {
+            float x = W / 2 + (i - (cnt - 1) / 2.0f) * (W - 110) / perRow, y = 420 - row * 52.0f;
+            float up = smoothstep01((screenT - 0.05f * (from + i)) / 0.4f);
+            DrawEllipse(static_cast<int>(x), static_cast<int>(y), 28, 6, Fade(BLACK, 0.25f * up));
+            float hop = std::max(0.0f, static_cast<float>(std::sin(GetTime() * 4 + from + i * 1.3f))) * 6;
+            drawSprite(line[from + i]->className, {"idle", static_cast<float>(GetTime())}, i * 0.4f, {x, y - hop}, 0.92f, x > W / 2, Fade(WHITE, up), true);
+        }
+    }
+    drawSprite(classOf("Rowan"), {"idle", static_cast<float>(GetTime())}, 0, {W / 2, 488}, 1.12f, false, WHITE, true);
+    outlinedText("THE END", {W / 2, 62}, 76, -2, Fade({255, 240, 200, 255}, a), Fade({130, 50, 40, 255}, a), 5);
+    static const int all = static_cast<int>(companionsBefore(kChapterCount).size());
+    const char* found = n + 1 >= all ? "Every companion came home."
+                                     : TextFormat("%d companions came home. %d were never met.", n + 1, all - n - 1);
+    outlinedText(found, {W / 2, 122}, 20, 0, Fade(WHITE, a), Fade({70, 50, 80, 255}, a), 2);
+    if (screenT > 2.5f) drawTouchHint(touchUI ? "Tap to continue" : "Z: continue");
+}
+
+void Game::drawChapters() const {
+    DrawRectangleGradientV(0, 0, viewWidth(), viewHeight(), {40, 24, 44, 255}, {16, 16, 28, 255});
+    uiText("Chapters", 14, 10, 28, {255, 220, 120, 255});
+    const char* note = cleared && units.empty() ? "The March is at peace. Fight any battle again." : "Your army comes along and catches up. No one loses levels.";
+    uiText(note, 170, 20, 16, kDim);
+    int n = kChapterCount + (cleared ? 1 : 0);
+    for (int i = 0; i < n; ++i) {
+        Rectangle r = chapterCard(i);
+        bool cur = i == chapterPick, here = i == chapter && !units.empty();
+        DrawRectangleRounded(r, 0.2f, 6, cur ? Color{150, 84, 36, 255} : Color{38, 42, 68, 255});
+        DrawRectangleRoundedLinesEx(r, 0.2f, 6, 2, cur ? Color{255, 226, 150, 255} : here ? Color{120, 170, 255, 255} : Color{70, 76, 110, 255});
+        static const std::vector<std::string> names = [] {
+            std::vector<std::string> v;
+            for (int c = 0; c < kChapterCount; ++c) v.push_back(makeLevel(c).name);
+            return v;
+        }();
+        std::string name = i == kChapterCount ? "The Ending" : names[i];
+        drawFitted(name.c_str(), static_cast<int>(r.x) + 14, static_cast<int>(r.y) + 9, static_cast<int>(r.width) - 28, 20, kText);
+        const char* sub = cur ? (touchUI ? "Tap again to start" : "Z: start") : i == kChapterCount ? "Once more, with everyone" : here ? "You are here" : "";
+        uiText(sub, static_cast<int>(r.x) + 14, static_cast<int>(r.y) + 34, 14, cur ? Color{255, 236, 200, 255} : kDim);
+    }
+    const char* back = touchUI ? "Back button: return" : "X: back";
+    if (!units.empty()) uiText(back, viewWidth() - 16 - uiMeasure(back, 15), 22, 15, kDim);
 }

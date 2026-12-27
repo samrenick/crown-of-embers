@@ -1,4 +1,5 @@
 #include "level.h"
+#include <algorithm>
 
 namespace {
 
@@ -28,6 +29,29 @@ const Weapon kSpear      {"Spear",        WT::Lance, 7,  75, 5,  9,  1, 2};
 const Weapon kThunder    {"Thunder",      WT::Tome,  8,  80, 10, 6,  1, 2};
 const Weapon kSilverSword{"Silver Sword", WT::Sword, 12, 80, 0,  8,  1, 1};
 const Weapon kKillingEdge{"Killing Edge", WT::Sword, 9,  75, 30, 7,  1, 1};
+// From Malrec's armory: what the army's old weapons are swapped for (see openArmory).
+const Weapon kSilverAxe  {"Silver Axe",   WT::Axe,   14, 70, 0,  12, 1, 1};
+const Weapon kSilverBow  {"Silver Bow",   WT::Bow,   11, 85, 0,  6,  2, 2, bit(MT::Flier)};
+const Weapon kGreatbow   {"Greatbow",     WT::Bow,   9,  80, 0,  9,  2, 3, bit(MT::Flier)};
+const Weapon kEmberRapier{"Royal Rapier", WT::Sword, 10, 95, 15, 5,  1, 1, bit(MT::Armored) | bit(MT::Cavalry)};
+const Weapon kMoonfang   {"Moonfang",     WT::Sword, 9,  95, 25, 2,  1, 1};
+const Weapon kTempest    {"Tempest",      WT::Sword, 9,  85, 30, 4,  1, 1};
+const Weapon kBraveSpear {"Brave Spear",  WT::Lance, 10, 80, 10, 9,  1, 2};
+const Weapon kBolting    {"Bolting",      WT::Tome,  11, 80, 15, 6,  1, 2};
+const Weapon kNocturne   {"Nocturne",     WT::Tome,  10, 85, 5,  7,  1, 2};
+const Weapon kMend       {"Mend",         WT::Staff, 8,  0,  0,  2,  1, 1};
+// The things under the mountain.
+const Weapon kGraveBlade {"Grave Blade",  WT::Sword, 8,  85, 0,  6,  1, 1};
+const Weapon kFangs      {"Fangs",        WT::Axe,   7,  85, 10, 2,  1, 1};
+const Weapon kSlam       {"Slam",         WT::Axe,   10, 75, 0,  8,  1, 1};
+const Weapon kShiv       {"Shiv",         WT::Sword, 7,  90, 15, 3,  1, 1};
+const Weapon kSling      {"Sling",        WT::Bow,   6,  80, 0,  3,  2, 2, bit(MT::Flier)};
+const Weapon kCinder     {"Cinder Breath",WT::Tome,  7,  85, 0,  5,  1, 2};
+const Weapon kCinderflame{"Cinderflame",  WT::Tome,  10, 90, 10, 5,  1, 2};
+const Weapon kSunbrand   {"Sunbrand",     WT::Sword, 12, 85, 10, 8,  1, 2};
+const Weapon kCrownfire  {"Crownfire",    WT::Tome,  11, 85, 5,  6,  1, 3};
+const Weapon kStarfire   {"Starfire",     WT::Tome,  10, 85, 10, 5,  1, 3};
+const Weapon kGreatsword {"Greatsword",   WT::Sword, 14, 75, 10, 13, 1, 1};
 
 Unit make(const char* name, const char* cls, Team team, MT mt, int level, int mov,
           Stats stats, Stats growths, const Weapon& w, int x, int y, AIMode ai = AIMode::Charge) {
@@ -720,10 +744,482 @@ Level emberThrone() {
         {"Malrec", "The March burned once for my crown. It will burn again. Come, little lord. Warm yourself."},
         {"Rowan", "This ends now, Malrec."},
     };
+    lv.outro = {
+        {"Malrec", "Ha... You think I burned the March because I WANTED to? I was keeping it fed..."},
+        {"Rowan", "Keeping what fed?"},
+        {"Malrec", "Put it on, little lord. You'll see. You'll be so... warm..."},
+        {"", "Malrec falls. The crown does not. It hangs in the air a moment, burning, and then sets itself down on the throne to wait."},
+    };
+    return lv;
+}
+
+// ---- Below the throne: chapters 9-13 ----------------------------------------------------
+
+// Everything that crawls out of the mountain, at a given strength (0 = first met).
+Unit monster(const char* cls, int up, int x, int y, AIMode ai = AIMode::Charge) {
+    const Team E = Team::Enemy;
+    const Stats none{};
+    std::string c = cls;
+    Unit u;
+    //                                                     HP Str Mag Skl Spd Lck Def Res
+    if (c == "Skeleton") u = make("Risen", cls, E, MT::Infantry, 13, 5, {28, 12, 0, 11, 10, 0, 8, 2}, none, kGraveBlade, x, y, ai);
+    else if (c == "Gazer") u = make("Gazer", cls, E, MT::Flier, 13, 7, {24, 11, 0, 11, 13, 0, 5, 6}, none, kFangs, x, y, ai);
+    else if (c == "Goblin") u = make("Goblin", cls, E, MT::Infantry, 13, 6, {27, 12, 0, 12, 13, 4, 6, 3}, none, kShiv, x, y, ai);
+    else if (c == "Slinger") u = make("Slinger", cls, E, MT::Infantry, 13, 5, {25, 12, 0, 13, 11, 4, 5, 3}, none, kSling, x, y, ai);
+    else if (c == "Sporeling" || c == "Dustcap") u = make(cls, cls, E, MT::Infantry, 14, 4, {36, 13, 0, 8, 5, 0, 11, 3}, none, kSlam, x, y, ai);
+    else u = make(c == "Sand Worm" ? "Sand Worm" : "Cinder Worm", cls, E, MT::Infantry, 14, 4, {32, 0, 13, 11, 8, 0, 8, 8}, none, kCinder, x, y, ai);
+    u.level += up;
+    u.stats.hp += up * 2;
+    (u.stats.mag ? u.stats.mag : u.stats.str) += up;
+    u.stats.skl += up;
+    u.stats.spd += up / 2;
+    u.stats.def += up / 2;
+    u.stats.res += up / 2;
+    u.hp = u.stats.hp;
+    return u;
+}
+
+// The dungeons under the castle, with the dead waking up behind you. Get Rowan to the old stair.
+Level vaultsBelow() {
+    Level lv;
+    lv.name = "Chapter 9: The Vaults Below";
+    lv.map = Map::fromStrings({
+        "#,,,,#,,,F,#,,s,",
+        "#,#,,,,,,,,#,,,,",
+        "#,#,,###,,,,,,,,",
+        ",,,,,#~#,,###,##",
+        ",r,,,#~#,,,,,r,,",
+        "##,##,,,,r,,,,,,",
+        ",,,,,,,#,,,##,##",
+        ",,F,,r,#,,,,,,,,",
+        "##,#,,##,,#,,,r,",
+        ",,,,,,,,,,#,,,,,",
+        ",,,,,,,,,,#,,F,,",
+    });
+    lv.objective = "Rowan reaches the stair";
+    lv.escape = true;
+    lv.deployMax = 12;
+    lv.starts = {{3, 10}, {2, 10}, {4, 10}, {1, 10}, {5, 10}, {3, 9}, {2, 9}, {4, 9}, {1, 9}, {5, 9}, {6, 10}, {6, 9}};
+    const Team E = Team::Enemy;
+    auto& u = lv.units;
+    u.push_back(make("Voss", "Berserker", E, MT::Infantry, 15, 5, {42, 14, 0, 11, 11, 2, 10, 4}, Stats{}, kKillerAxe, 14, 1,
+                     AIMode::Hold));
+    u.back().isBoss = true;
+    u.back().bossTalk = {{"Voss", "Nobody leaves the vaults! Forty years I've kept them! NOBODY LEAVES!"},
+                         {"Rowan", "The dead are getting up, Voss. I think visiting hours are over."}};
+    u.push_back(make("Jory", "Duelist", E, MT::Infantry, 12, 6, {30, 11, 0, 14, 15, 8, 7, 4},
+                     {75, 45, 5, 55, 60, 55, 25, 25}, kSilverSword, 11, 5, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Jory", "S-stop there! I'm the turnkey. I've got... I've got all the keys."},
+        {"Rowan", "Then you're the most important man in the castle. How many are still locked in?"},
+        {"Jory", "Forty. I know all their names. I say them at night so somebody has."},
+        {"Rowan", "Then let's go and say them in daylight."},
+        {"Jory", "...I've been waiting eleven months for someone to order me to do that."},
+    };
+    u.push_back(monster("Skeleton", 0, 5, 6));
+    u.push_back(monster("Skeleton", 0, 2, 6, AIMode::InRange));
+    u.push_back(monster("Skeleton", 0, 8, 8, AIMode::InRange));
+    u.push_back(monster("Skeleton", 0, 9, 4, AIMode::InRange));
+    u.push_back(monster("Skeleton", 0, 3, 3, AIMode::InRange));
+    u.push_back(monster("Skeleton", 0, 12, 7, AIMode::InRange));
+    u.push_back(monster("Gazer", 0, 8, 2, AIMode::InRange));
+    u.push_back(monster("Gazer", 0, 13, 9));
+    u.push_back(monster("Gazer", 0, 6, 0, AIMode::InRange));
+    u.push_back(monster("Sporeling", 0, 13, 2, AIMode::InRange));
+    u.push_back(monster("Sporeling", 0, 3, 1, AIMode::InRange));
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(2, monster("Skeleton", 0, 0, 7));
+    wave(3, monster("Skeleton", 0, 0, 10));
+    wave(3, monster("Gazer", 0, 9, 10));
+    wave(4, monster("Skeleton", 0, 0, 9));
+    wave(5, monster("Skeleton", 1, 0, 10));
+    wave(5, monster("Gazer", 1, 15, 10));
+    wave(6, monster("Skeleton", 1, 4, 10));
+    wave(7, monster("Skeleton", 1, 0, 9));
+    wave(7, monster("Skeleton", 1, 9, 10));
+    lv.joiners.push_back(make("Aldric", "Crusader", Team::Player, MT::Infantry, 13, 5, {36, 14, 0, 12, 10, 6, 12, 6},
+                              {85, 50, 5, 40, 35, 35, 40, 25}, kSilverSword, 0, 0));
+    lv.intro = {
+        {"", "Under the castle, the vaults go down and down. The cells are full. So, it turns out, are the crypts."},
+        {"Aldric", "Whoever you are, that was a splendid kick to that door. Lord Aldric. Have you a spare sword?"},
+        {"Dain", "My lord...!"},
+        {"Sable", "Chat later! The crypt doors are opening. From the INSIDE."},
+        {"Nia", "Those are soldiers. They've been dead for years. It's the crown. It's calling them up."},
+        {"Rowan", "We can't fight a graveyard. There's an old stair in the northeast. Get me to it, and we all get out."},
+    };
+    lv.outro = {
+        {"Rowan", "Everyone through! Garrick, the door!"},
+        {"Garrick", "It's shut, my lord. It's... knocking."},
+        {"Aldric", "They'll follow the crown wherever it goes. Best we take it somewhere it can be finished."},
+    };
+    return lv;
+}
+
+// Goblin tunnels under the mountain, lit by glowcaps. Skrag sells passage, and passers-by.
+Level glowcapWarrens() {
+    Level lv;
+    lv.name = "Chapter 10: The Glowcap Warrens";
+    lv.map = Map::fromStrings({
+        "####,,,,,,###,,#",
+        "#V,,g,,T,,g,#,,#",
+        "##,##g,,,g##,,g#",
+        ",,,,,##,##,,,g,,",
+        ",g,,,,,,,,,,#,,,",
+        "##,~~~,g,,~~##,#",
+        ",,,~~~,,,,~~~,,,",
+        ",g,,~,,##,,~,,g,",
+        ",,,g,,,##,g,,,,V",
+        "#,,,,,,,,,,,,,,#",
+        "##,,,,,,,,,,,,##",
+    });
+    lv.objective = "Defeat the boss";
+    lv.deployMax = 12;
+    lv.starts = {{7, 10}, {6, 10}, {8, 10}, {5, 10}, {9, 10}, {7, 9}, {6, 9}, {8, 9}, {5, 9}, {9, 9}, {4, 10}, {10, 10}};
+    const Team E = Team::Enemy;
+    auto& u = lv.units;
+    u.push_back(make("Skrag", "Goblin Chief", E, MT::Infantry, 16, 5, {46, 16, 0, 13, 12, 5, 11, 6}, Stats{}, kSilverAxe, 7, 1,
+                     AIMode::Hold));
+    u.back().isBoss = true;
+    u.back().bossTalk = {{"Skrag", "Crown-thing pays Skrag! Crown-thing says bring it WARM ones! You look very warm!"},
+                         {"Rowan", "I've had a long week. Try me."}};
+    u.push_back(make("Grub", "Goblin", E, MT::Infantry, 12, 6, {27, 11, 0, 13, 15, 12, 6, 4},
+                     {70, 45, 5, 55, 60, 75, 25, 25}, kShiv, 9, 6, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Grub", "Halt! Is Grub! Grub is very scary guard!"},
+        {"Rowan", "You're holding that knife by the wrong end."},
+        {"Grub", "...Grub knows. Nobody tells Grub. They just laugh. Why you tell Grub?"},
+        {"Rowan", "Because you'd cut yourself. Have you eaten?"},
+        {"Grub", "Has Grub... nobody ever... YES. NO. Grub is coming with you."},
+    };
+    u.push_back(make("Tavik", "Blademaster", E, MT::Infantry, 14, 6, {37, 15, 0, 14, 13, 5, 9, 3},
+                     {85, 55, 0, 50, 45, 30, 30, 15}, kGreatsword, 3, 4, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Tavik", "Another one for the pit. I am sorry. They let one fighter live each night."},
+        {"Rowan", "How many of us would you need, to stop having to choose?"},
+        {"Tavik", "...No one has ever come down here as a WE before."},
+        {"Tavik", "Two hundred and six fights. I would like to pick the next one myself."},
+    };
+    u.push_back(monster("Goblin", 1, 6, 6));
+    u.push_back(monster("Goblin", 1, 12, 7));
+    u.push_back(monster("Goblin", 2, 6, 2, AIMode::InRange));
+    u.push_back(monster("Goblin", 2, 8, 2, AIMode::InRange));
+    u.push_back(monster("Goblin", 1, 14, 4, AIMode::Raider));
+    u.push_back(monster("Goblin", 1, 0, 3, AIMode::Raider));
+    u.push_back(monster("Slinger", 2, 5, 1, AIMode::InRange));
+    u.push_back(monster("Slinger", 2, 9, 1, AIMode::InRange));
+    u.push_back(monster("Slinger", 1, 7, 4, AIMode::InRange));
+    u.push_back(monster("Sporeling", 2, 1, 7, AIMode::InRange));
+    u.push_back(monster("Sporeling", 2, 14, 7, AIMode::InRange));
+    u.push_back(monster("Sporeling", 2, 7, 2, AIMode::Hold));
+    u.push_back(monster("Gazer", 2, 13, 1));
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, monster("Goblin", 2, 0, 6));
+    wave(3, monster("Goblin", 2, 15, 6));
+    wave(5, monster("Skeleton", 3, 4, 10));
+    wave(5, monster("Skeleton", 3, 11, 10));
+    lv.villages = {
+        {1, 1, "Hermit's Tonic", 0, 6, "Visitors! I've been down here since the old queen. Drink this. It's mostly not mushroom."},
+        {15, 8, "Smith's Forge", -1, 3, "Goblins make terrible knives. I should know, I sell to them. Yours I'll do properly."},
+    };
+    lv.intro = {
+        {"", "The old road runs under the mountain's roots, through caverns lit by glowing fungus. Somebody down here is singing. Badly."},
+        {"Tobin", "Goblins. I thought goblins were something my gran made up so I'd come in at night."},
+        {"Aldric", "They sell people to the pit, and the pit sells to the crown. There's a man at the west side with a greatsword. He isn't here by choice."},
+        {"Quill", "And that small one by the water? He's guarding a puddle."},
+        {"Rowan", "Two people to talk to, then. And one to stop."},
+    };
+    lv.outro = {
+        {"Skrag", "Skrag is... dead? Rude. Very rude."},
+        {"", "With the chief gone, the goblins hold a brief election. It is won by a mushroom."},
+        {"Rowan", "We should leave before the coronation."},
+    };
+    return lv;
+}
+
+// The burning slope of Ember Peak. Rivers of lava, three crossings, and Aurex's queen on the ridge.
+Level ashRoad() {
+    Level lv;
+    lv.name = "Chapter 11: The Ash Road";
+    lv.map = Map::fromStrings({
+        "mm^^aaFaTaFaa^^m",
+        "m^^aaa#===#aaa^m",
+        "m^aar#aa=a#raa^m",
+        "^aaaaaaa=aaaaaa^",
+        "lllaaall=llaaall",
+        "llaaaall=llaaaal",
+        "aaaFaall=llaFaaa",
+        "aVaaaaal=laaaaaa",
+        "aaaraaaa=aaaraVa",
+        "maaaaaaa=aaaaaam",
+        "mmaaaaaa=aaaaamm",
+    });
+    lv.objective = "Defeat the boss";
+    lv.deployMax = 12;
+    lv.starts = {{8, 10}, {7, 10}, {9, 10}, {6, 10}, {10, 10}, {8, 9}, {7, 9}, {9, 9}, {6, 9}, {10, 9}, {5, 10}, {11, 10}};
+    const Team E = Team::Enemy;
+    auto& u = lv.units;
+    u.push_back(make("Veyra", "Cinder Queen", E, MT::Infantry, 17, 5, {46, 0, 16, 15, 14, 6, 9, 15}, Stats{}, kCinderflame, 8, 0,
+                     AIMode::Hold));
+    u.back().isBoss = true;
+    u.back().bossTalk = {{"Veyra", "My husband has been so cold. Every king we send him burns up so quickly. You look like you'd last."},
+                         {"Rowan", "Malrec was never the king at all, was he? He was the firewood."},
+                         {"Veyra", "They all are, dear."}};
+    u.push_back(make("Vesper", "Warlock", E, MT::Infantry, 14, 5, {29, 0, 15, 13, 13, 6, 5, 12},
+                     {60, 5, 60, 50, 50, 35, 15, 50}, kNocturne, 4, 3, AIMode::InRange));
+    u.back().recruitTalk = {
+        {"Vesper", "Don't come closer. I'm good at this. I'm so tired of being good at this."},
+        {"Rowan", "You were one of Ozric's students. The late one."},
+        {"Vesper", "...He told people about me?"},
+        {"Rowan", "He never stopped looking. He just didn't know where to look."},
+        {"Vesper", "Then I suppose I'd better go and be shouted at. I have missed it terribly."},
+    };
+    u.push_back(monster("Fire Worm", 0, 8, 4, AIMode::InRange));
+    u.push_back(monster("Fire Worm", 1, 11, 3, AIMode::InRange));
+    u.push_back(monster("Fire Worm", 1, 5, 2 + 1, AIMode::InRange));
+    u.push_back(monster("Skeleton", 2, 7, 1, AIMode::Hold));
+    u.push_back(monster("Skeleton", 2, 9, 1, AIMode::Hold));
+    u.push_back(monster("Skeleton", 1, 3, 5));
+    u.push_back(monster("Skeleton", 1, 12, 5));
+    u.push_back(monster("Skeleton", 1, 8, 6));
+    u.push_back(monster("Gazer", 1, 1, 4));
+    u.push_back(monster("Gazer", 1, 14, 4));
+    u.push_back(monster("Gazer", 2, 6, 2, AIMode::InRange));
+    u.push_back(make("Ronin", "Ronin", E, MT::Infantry, 16, 5, {36, 14, 0, 16, 15, 5, 9, 4}, Stats{}, kKillingEdge, 12, 3,
+                     AIMode::InRange));
+    u.push_back(make("Necromancer", "Necromancer", E, MT::Infantry, 16, 5, {33, 0, 14, 12, 10, 3, 6, 12}, Stats{}, kFlux, 10, 0,
+                     AIMode::InRange));
+    u.push_back(make("Raider", "Goblin", E, MT::Infantry, 14, 6, {28, 12, 0, 12, 13, 4, 6, 3}, Stats{}, kShiv, 13, 6,
+                     AIMode::Raider));
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, monster("Skeleton", 2, 0, 8));
+    wave(3, monster("Skeleton", 2, 15, 7));
+    wave(5, monster("Gazer", 2, 0, 3));
+    wave(5, monster("Fire Worm", 1, 5, 4));
+    lv.villages = {
+        {1, 7, "Ember Charm", 7, 4, "Everyone else has fled. Somebody had to stay and feed the cats. Take this, it keeps the sparks off."},
+        {14, 8, "Smith's Forge", -1, 3, "I've had this forge burning off the mountain for years. Free heat! Seems a bit less funny now."},
+    };
+    lv.joiners.push_back(make("Sylvi", "Sentinel", Team::Player, MT::Infantry, 15, 6, {30, 14, 4, 16, 15, 7, 6, 9},
+                              {65, 50, 15, 55, 50, 40, 15, 35}, kGreatbow, 0, 0));
+    lv.intro = {
+        {"", "They come out onto the mountain's burning side. Below them, far off, every lantern in the March has gone out."},
+        {"Sylvi", "Turn back. ...No? Good. I have been saying that for two hundred years, and I was starting to hope someone would say no."},
+        {"Rowan", "Two hundred?"},
+        {"Sylvi", "I guard the door. I was told to wait until my king came out. That's his queen on the ridge. She got tired of waiting."},
+        {"Ozric", "That girl with the skull staff. On the left. That's... that's my... Rowan. Talk to her. PLEASE."},
+        {"Rowan", "Three crossings. We go together, and nobody touches the orange parts."},
+    };
+    lv.outro = {
+        {"Veyra", "Oh. It's quiet. I'd forgotten it could be quiet..."},
+        {"Sylvi", "Sleep, Vey. I'll tell him you waited."},
+        {"", "Behind the ridge, a door the size of a cathedral stands open. It has never been locked. There is no cave behind it. There is no anything behind it."},
+        {"Tobin", "Why are there STARS in there?"},
+    };
+    return lv;
+}
+
+// Through the dark portal: a dead red world under two moons, where the crown's fire was born. Everything
+// is lighter here, and four black gates are all one gate.
+Level redWorld() {
+    Level lv;
+    lv.name = "Chapter 12: The Red World";
+    lv.map = Map::fromStrings({
+        "^^m..P#...#P.m^^",
+        "^m....#.T.#...m^",
+        "m....##.=.##...m",
+        ".....r..=..r....",
+        "..mm....F....m..",
+        "^^^^^..^^^..^^^^",
+        "^^^^...^^^...^^^",
+        "..r..........r..",
+        ".P....F..F....P.",
+        "m..............m",
+        "mm............mm",
+    });
+    lv.objective = "Defeat the boss";
+    lv.deployMax = 12;
+    lv.moveBonus = 1;
+    lv.starts = {{8, 10}, {7, 10}, {9, 10}, {6, 10}, {10, 10}, {8, 9}, {7, 9}, {9, 9}, {6, 9}, {10, 9}, {5, 10}, {11, 10}};
+    const Team E = Team::Enemy;
+    auto& u = lv.units;
+    u.push_back(make("Ommat", "Watcher", E, MT::Flier, 17, 6, {56, 0, 16, 15, 12, 6, 12, 14}, Stats{}, kStarfire, 8, 1,
+                     AIMode::Hold));
+    u.back().isBoss = true;
+    u.back().bossTalk = {{"Ommat", "SMALL WARM THINGS. YOU CAME THROUGH THE HOLE. SOMETHING OF OURS FELL DOWN IT ONCE."},
+                         {"Rowan", "Something... warm?"},
+                         {"Ommat", "A HATCHLING. IT WAS COLD AND IT WAS LOST. WE HEAR IT CRYING. WE DO NOT GO. WE WATCH."},
+                         {"Rowan", "It's been crying for two hundred years. And you just WATCHED?"}};
+    u.push_back(make("Blink", "Blinkling", E, MT::Flier, 14, 8, {27, 13, 2, 14, 18, 14, 7, 10},
+                     {65, 45, 5, 50, 65, 70, 20, 40}, kFangs, 10, 4, AIMode::Hold));
+    u.back().recruitTalk = {
+        {"Blink", "..."},
+        {"Rowan", "Hello. You're not attacking us. Are you all right?"},
+        {"Blink", "...?"},
+        {"Rowan", "I'm Rowan. You've got a very large eye. I mean that kindly."},
+        {"Blink", "...!!!"},
+        {"", "It does a loop in the air, flies into Rowan's face, and refuses to leave."},
+    };
+    u.push_back(monster("Gazer", 3, 5, 4));
+    u.push_back(monster("Gazer", 3, 11, 4));
+    u.push_back(monster("Gazer", 3, 3, 1, AIMode::InRange));
+    u.push_back(monster("Gazer", 3, 13, 2, AIMode::InRange));
+    u.push_back(monster("Gazer", 3, 8, 4, AIMode::InRange));
+    u.push_back(monster("Dustcap", 3, 6, 6, AIMode::InRange));
+    u.push_back(monster("Dustcap", 3, 10, 6, AIMode::InRange));
+    u.push_back(monster("Dustcap", 4, 8, 2, AIMode::Hold));
+    u.push_back(monster("Sand Worm", 3, 4, 2, AIMode::InRange));
+    u.push_back(monster("Sand Worm", 3, 11, 1, AIMode::InRange));
+    u.push_back(monster("Sand Worm", 2, 2, 7));
+    u.push_back(monster("Sand Worm", 2, 13, 8));
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, monster("Gazer", 3, 1, 8));
+    wave(3, monster("Gazer", 3, 14, 8));
+    wave(5, monster("Dustcap", 3, 1, 8));
+    wave(5, monster("Sand Worm", 3, 14, 8));
+    lv.intro = {
+        {"", "They step through the dark, one by one, holding hands like children. There is no sound. Then there is a great deal of sky."},
+        {"Tobin", "There are two moons. Garrick. There are TWO MOONS."},
+        {"Garrick", "I can count, lad. ...I jumped just now. In full plate. I went over Elsa."},
+        {"Elsa", "Everything's lighter here! We'll all move further. Mind the landings."},
+        {"Sylvi", "This is where it fell from. The warm thing. Aurex never told me it was so... empty."},
+        {"Sable", "I've thrown a rock in that black gate. It came out of that one. And that one. It's all the same gate!"},
+        {"Rowan", "Then so can we. There's another way through, past that enormous eye. Of course it's past the enormous eye."},
+    };
+    lv.outro = {
+        {"Ommat", "SMALL WARM THINGS. IF YOU FIND OUR HATCHLING..."},
+        {"Rowan", "It has burned half my country."},
+        {"Ommat", "IT ONLY EVER WANTED TO BE LET SLEEP. NONE OF THEM WOULD LET GO OF IT."},
+        {"Rowan", "...Then I'll let it sleep. I promise."},
+    };
+    return lv;
+}
+
+// The chamber where the crown was made. The First King, and then the thing he bargained with.
+Level heartOfTheMountain() {
+    Level lv;
+    lv.name = "Chapter 13: The Heart of the Mountain";
+    lv.map = Map::fromStrings({
+        "^^^lll#,,,#ll^^^",
+        "^^lll#,,T,,#ll^^",
+        "^lll,,,,,,,,,ll^",
+        "^ll,,F,ll,ll,F,^",
+        "^l,,,,,ll,ll,,,^",
+        "^ll,rl,,,,,lr,l^",
+        "ll,,ll,,F,,ll,ll",
+        "l,,,ll,,,,,ll,,l",
+        ",,,,,ll,,,ll,,,,",
+        ",,,F,,,,,,,,F,,,",
+        ",,,,,,,,,,,,,,,,",
+    });
+    lv.objective = "Defeat the First King";
+    lv.deployMax = 14;
+    lv.starts = {{8, 10}, {7, 10}, {9, 10}, {6, 10}, {10, 10}, {8, 9}, {7, 9}, {9, 9},
+                 {6, 9}, {10, 9}, {5, 10}, {11, 10}, {5, 9}, {11, 9}};
+    const Team E = Team::Enemy;
+    auto& u = lv.units;
+    u.push_back(make("Aurex", "First King", E, MT::Infantry, 18, 5, {52, 18, 0, 15, 13, 8, 13, 10}, Stats{}, kSunbrand, 8, 1,
+                     AIMode::Hold));
+    u.back().isBoss = true;
+    u.back().bossTalk = {{"Aurex", "Is that the crown I hear? Bring it here. I was going to take it off. I was only going to rest a moment."},
+                         {"Rowan", "How long have you been trying, Majesty?"},
+                         {"Aurex", "What year is it?"}};
+    u.push_back(monster("Skeleton", 4, 6, 2, AIMode::InRange));
+    u.push_back(monster("Skeleton", 4, 10, 2, AIMode::InRange));
+    u.push_back(monster("Skeleton", 3, 6, 5));
+    u.push_back(monster("Skeleton", 3, 10, 5));
+    u.push_back(monster("Fire Worm", 3, 8, 2, AIMode::InRange));
+    u.push_back(monster("Fire Worm", 3, 4, 3, AIMode::InRange));
+    u.push_back(monster("Fire Worm", 3, 13, 4, AIMode::InRange));
+    u.push_back(monster("Gazer", 3, 3, 6));
+    u.push_back(monster("Gazer", 3, 13, 6));
+    u.push_back(monster("Sporeling", 4, 8, 6, AIMode::Hold));
+    u.push_back(make("Ronin", "Ronin", E, MT::Infantry, 17, 5, {38, 15, 0, 17, 16, 5, 10, 5}, Stats{}, kKillingEdge, 9, 4,
+                     AIMode::InRange));
+    u.push_back(make("Necromancer", "Necromancer", E, MT::Infantry, 17, 5, {35, 0, 15, 13, 11, 3, 7, 13}, Stats{}, kNocturne, 6, 1,
+                     AIMode::InRange));
+    auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
+    wave(3, monster("Skeleton", 3, 0, 9));
+    wave(3, monster("Skeleton", 3, 15, 9));
+    wave(5, monster("Gazer", 4, 2, 3));
+    wave(5, monster("Gazer", 4, 13, 3));
+    wave(6, monster("Fire Worm", 3, 4, 5));
+
+    // When Aurex falls, what was wearing him gets up.
+    Unit maw = make("Cindermaw", "Great Worm", E, MT::Infantry, 20, 3, {62, 0, 18, 13, 9, 0, 12, 12}, Stats{}, kCrownfire, 8, 1);
+    maw.isBoss = true;
+    lv.finalForm = {maw};
+    lv.riseTalk = {
+        {"Aurex", "Ah... It's off. Is that snow? I can hear snow..."},
+        {"", "The First King smiles, and is only bones. The crown rolls from his hand, and it does not stop rolling."},
+        {"Elsa", "Rowan? The lava's getting up."},
+        {"", "It has no name. The old songs call it Cindermaw. It is what was warm, that winter. It is what the crown was tied to."},
+        {"Garrick", "Shields! Everyone behind me!"},
+        {"Rowan", "No, Garrick. Beside you. EVERYONE!"},
+    };
+    lv.intro = {
+        {"", "The second portal lets them out where they began: under Ember Peak, in the one room with no other door. The heart of the mountain. It beats."},
+        {"Sylvi", "There he is. He looks just the same. Oh, that's the worst thing about it."},
+        {"Mira", "All right there? You've gone quiet."},
+        {"Rowan", "Counting. We were eight, when we started. Look at us."},
+        {"Sable", "If anyone makes a speech, I'm stealing their boots."},
+        {"Rowan", "No speech. Let's go home. It's just that home is on the other side of him."},
+    };
     return lv;
 }
 
 }  // namespace
+
+// Swaps the army's starting weapons for silver, keeping whatever village forges added. The new names
+// don't match the old ones, so running it again (when a chapter restarts) changes nothing.
+void openArmory(std::vector<Unit>& army) {
+    static const std::pair<const Weapon*, const Weapon*> swaps[] = {
+        {&kRapier, &kEmberRapier}, {&kIronSword, &kSilverSword}, {&kSteelSword, &kSilverSword},
+        {&kIronLance, &kSilverLance}, {&kSteelLance, &kSilverLance}, {&kIronAxe, &kSilverAxe}, {&kSteelAxe, &kSilverAxe},
+        {&kIronBow, &kSilverBow}, {&kLongbow, &kGreatbow}, {&kFire, &kElfire}, {&kFlux, &kNocturne},
+        {&kThunder, &kBolting}, {&kTwinDaggers, &kMoonfang}, {&kWoDao, &kTempest}, {&kSpear, &kBraveSpear}, {&kHeal, &kMend},
+    };
+    for (Unit& u : army) {
+        std::string base = u.weapon.name;
+        bool forged = !base.empty() && base.back() == '+';
+        if (forged) base.pop_back();
+        for (auto [from, to] : swaps) {
+            if (base != from->name) continue;
+            int bonus = forged ? std::max(0, u.weapon.might - from->might) : 0;
+            u.weapon = *to;
+            u.weapon.might += bonus;
+            if (forged) u.weapon.name += "+";
+            break;
+        }
+    }
+}
+
+std::vector<Unit> companionsBefore(int chapter) {
+    std::vector<Unit> all = startingRoster();
+    for (int c = 0; c < chapter; ++c) {
+        Level lv = makeLevel(c);
+        for (Unit j : lv.joiners) all.push_back(j);
+        for (Unit r : lv.units) {
+            if (r.recruitTalk.empty()) continue;
+            r.team = Team::Player;
+            r.recruitTalk.clear();
+            all.push_back(r);
+        }
+    }
+    return all;
+}
+
+void catchUp(std::vector<Unit>& army, int chapter) {
+    static const int floorLevel[kChapterCount] = {1, 3, 4, 6, 7, 9, 10, 12, 13, 14, 15, 16, 16};
+    for (Unit& u : army) {
+        int gained = floorLevel[chapter] - u.level;
+        if (gained <= 0) continue;
+        for (auto m : kStatMembers) u.stats.*m += (u.growths.*m * gained + 50) / 100;
+        u.level += gained;
+        u.exp = 0;
+        u.hp = u.stats.hp;
+    }
+}
+
 
 Level makeLevel(int chapter) {
     switch (chapter) {
@@ -734,6 +1230,11 @@ Level makeLevel(int chapter) {
         case 5: return hollowmere();
         case 6: return outerWalls();
         case 7: return emberThrone();
+        case 8: return vaultsBelow();
+        case 9: return glowcapWarrens();
+        case 10: return ashRoad();
+        case 11: return redWorld();
+        case 12: return heartOfTheMountain();
         default: return borderFields();
     }
 }

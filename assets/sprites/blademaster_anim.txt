@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Sprite
+cell 327 165 156 165
+idle 8
+walk 8
+attack 8 5
+hurt 3
+death 8

@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Mushroom
+cell 213 135 94 135
+idle 4
+walk 8
+attack 8 7
+hurt 4
+death 4

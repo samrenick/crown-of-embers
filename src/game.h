@@ -2,9 +2,11 @@
 #include "audio.h"
 #include "combat.h"
 #include "level.h"
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,9 @@ public:
     bool over() const { return state == State::Defeat || (state == State::Victory && chapter + 1 == kChapterCount); }
     bool won() const { return state == State::Victory; }
     int turnNumber() const { return turn; }
+    int standing(Team t) const {
+        return static_cast<int>(std::count_if(units.begin(), units.end(), [t](const Unit& u) { return u.alive && u.team == t; }));
+    }
     // Seconds into the current battle scene, or -1 when none is showing (used for debug screenshots).
     float battleClock() const { return sceneActive && state == State::Combat ? sceneT : -1; }
     // Width of the game's drawing area: the full screen, or just the map while the side panel is hidden.
@@ -38,10 +43,17 @@ public:
     // Phone layout: a slim strip beside the map instead of the panel and bottom bar, tap-oriented hints.
     // Tab (the Info button) then switches between the strip and the full desktop layout.
     void useTouchLayout() { touchUI = strip = true; }
+    // Debug shortcuts: jump straight to the ending, or to the campfire after a chapter (0-based).
+    void debugEnding();
+    void debugMap();  // skip the opening scene and party select
+    void debugCamp(int afterChapter);
 
 private:
-    enum class State { Banner, PlayerIdle, Selected, Moving, Menu, Target, Combat, LevelUp, AITurn, Victory, Defeat, Dialogue };
+    enum class State { Banner, PlayerIdle, Selected, Moving, Menu, Target, Combat, LevelUp, AITurn, Victory, Defeat, Dialogue,
+                       Prep, Choice, Epilogue, TheEnd, Chapters };
     enum class MenuKind { Action, Map };
+    // Where a conversation is staged: over the map, or on a full-screen backdrop with the speakers standing in it.
+    enum class Stage { Map, Camp, Dawn, Ember };
     enum class ActionKind { Attack, Heal, Drop, Rescue, Talk };
 
     struct Reach {
@@ -78,6 +90,21 @@ private:
     void newCampaign(int startChapter);
     void startChapter();  // (re)starts the current chapter with the army in `roster`
     void advanceChapter();
+    void deployChapter();   // puts the chosen army on the map and opens the chapter
+    void afterVictory();    // the chapter's last words, then camp and the next chapter, or the ending
+    void playCamp(int afterChapter, std::function<void()> then);
+    void startEnding();
+    void offerCrown();      // the choice: take it or break it
+    void playChapter(int index);  // from chapter select: the army catches up to that chapter's level
+    std::vector<Unit> armyWithBench() const;
+    bool inArmy(const std::string& name) const;
+    // Drops lines whose speaker is a companion who was never recruited.
+    std::vector<Line> withCast(std::vector<Line> lines) const;
+    std::string classOf(const std::string& name) const;  // for portraits; "" if there's no such character
+    void placeEnemy(Unit u);  // enters at its tile, or the nearest open one it can stand on
+    void saveSettings() const;
+    void loadSettings();
+    void openOptions();
     void spawnReinforcements();  // enemies due this turn enter the map
     std::vector<Unit> survivors() const;  // the player's army as it carries into the next chapter
 
@@ -96,11 +123,17 @@ private:
     bool teamAlive(Team t) const;
     bool isAIPhase() const { return phase == Team::Enemy || autoplay; }
     Reach computeReach(int ui, int maxCost) const;
+    int movOf(const Unit& u) const { return u.mov + moveBonus; }
     bool standable(int ui, const Reach& r, int tile) const;
     std::vector<int> pathTo(const Reach& r, int tile) const;
     void computeRanges(int ui, std::vector<char>& move, std::vector<char>& attack) const;
     std::vector<int> targetsFrom(int ui, int x, int y, ActionKind kind) const;
     Rectangle menuRect() const;
+    Rectangle prepCard(int i) const;
+    Rectangle prepButton() const;
+    Rectangle choiceButton(int i) const;
+    Rectangle chapterCard(int i) const;
+    int pickedCount() const;
     int menuItemH() const { return touchUI ? 40 : 30; }  // taller rows for fingers
     int bestAttackTile(int ui, int target) const;
     int closestStandable(int ui, int x, int y) const;
@@ -129,7 +162,7 @@ private:
     void addPopup(int x, int y, std::string text, Color c);
     void showLevelUp();
     // Shows `lines` one at a time (Z to advance), then runs `then`.
-    void say(std::vector<Line> lines, std::function<void()> then);
+    void say(std::vector<Line> lines, std::function<void()> then, Stage where = Stage::Map);
     void recruit(int lord, int target);
     void visit(int ui);
     Village* villageAt(int x, int y);
@@ -144,9 +177,15 @@ private:
     void updateTarget(const Input& in);
     void updateCombat(float dt);
     void updateAI(float dt);
+    void updatePrep(const Input& in);
+    void updateChoice(const Input& in);
+    void updateChapters(const Input& in);
 
     // drawing
     void drawTile(int x, int y) const;
+    void drawGround(int x, int y, float px, float py) const;  // open ground: grass, snow, wheat, flagstones...
+    void drawWeather() const;
+    Color tileColor(Terrain t) const;  // the terrain's colour in this chapter's setting
     void drawHighlights() const;
     void drawUnits() const;
     // battle: draw from the crisp (nearest-pixel) texture at the sprite's battle size.
@@ -163,6 +202,14 @@ private:
     void drawLevelUp() const;
     void drawHelp() const;
     void drawDialogue() const;
+    void drawStage(Stage where) const;
+    void drawStageCast(float feetY) const;  // the current conversation's speakers, the one talking lit up
+    void drawPrep() const;
+    void drawChoice() const;
+    void drawEpilogue() const;
+    void drawTheEnd() const;
+    void drawChapters() const;
+    void drawTouchHint(const char* text) const;
     void drawCenterBanner(const char* text, Color c, const char* sub) const;
     void drawPhaseBanner() const;  // PLAYER / ENEMY PHASE: a slanted band that slashes across the map
     // Special-attack cut-in over the battle scene: a close-up of the striker and their battle cry.
@@ -176,10 +223,12 @@ private:
     struct Sprite {
         Texture2D tex;          // mipmapped and smoothed, for the small map sprites
         Texture2D battleTex;    // nearest-pixel, for the enlarged battle scene
+        float size = 1;         // overall size, on the map and in battle (kings and great worms loom)
         float battleScale = 1;  // extra size in battle scenes (mounted units stand taller than infantry)
         bool facesLeft;  // art drawn facing left; flipped so player units face right
         // Cell layout within tex, in texture pixels. A static sprite is one cell covering the whole texture.
         int cellW = 0, cellH = 0, anchorX = 0, feetY = 0;
+        float tall = 112;  // feet to the top of the head in the first idle frame, before any scaling
         std::map<std::string, Anim> anims;  // idle, walk, attack, hurt, dodge, death (any may be missing)
         std::string png;  // source image, so recolored variants can be built from it
     };
@@ -187,6 +236,9 @@ private:
         const char* name;
         float t;  // seconds since the animation started
     };
+    // Draws a class's sprite directly, for people who aren't on the map.
+    bool drawSprite(const std::string& cls, AnimPick pick, float phaseOffset, Vector2 feet, float scale, bool faceLeft,
+                    Color tint, bool battle) const;
     AnimPick pickAnim(int ui) const;
     bool facingLeft(int ui) const;
     std::map<std::string, Sprite> sprites;  // keyed by className; classes without one draw as tokens
@@ -223,6 +275,26 @@ private:
     std::vector<Reinforcement> reinforcements;  // enemies still to arrive this chapter
     int surviveTurns = 0;  // > 0: the chapter is also won by lasting this many turns
     bool rout = false;     // the boss alone isn't enough: every enemy must fall
+
+    bool escape = false;   // won when Rowan takes the stairs
+    std::vector<Unit> finalForm;   // who rises when the boss first falls (emptied once they have)
+    std::vector<Line> riseTalk;
+    std::set<std::string> rivalsMet;  // pairs who have already had words this battle
+
+    // The phone and desktop share these; kept in settings.txt beside the save.
+    int gameSpeed = 1;       // 1-3: how fast moves, battles and the enemy phase run
+    bool cleared = false;    // the ending has been seen
+
+    std::vector<char> prepPick;  // which of the roster will deploy
+    int prepIndex = 0;
+    int deployMax = 0;
+    int moveBonus = 0;
+    int choiceIndex = -1;
+    bool visionSeen = false;
+    size_t epiloguePage = 0;
+    float screenT = 0;           // seconds on the current full-screen page
+    int chapterPick = -1;
+    Stage stage = Stage::Map;
 
     std::vector<Line> dialogue;
     size_t dialogueIndex = 0;

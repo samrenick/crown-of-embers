@@ -1,0 +1,7 @@
+# built by tools/import_strips.py from Skeleton
+cell 196 118 65 114
+idle 4
+walk 4
+attack 8 6
+hurt 4
+death 4

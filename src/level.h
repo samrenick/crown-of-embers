@@ -27,11 +27,24 @@ struct Level {
     std::vector<Line> intro;  // story shown before the first player phase
     std::vector<Reinforcement> reinforcements;
     int surviveTurns = 0;  // > 0: also won by holding out through this many turns
+    int moveBonus = 0;     // low gravity: everyone moves this much further
     bool rout = false;     // won only by defeating every enemy, reinforcements included
     std::vector<Unit> joiners;  // join the army when the chapter starts (once; matched by name)
+    std::vector<Line> outro;    // said after the chapter is won, before camp
+    bool escape = false;        // won by Rowan reaching a stair, not by defeating the boss
+    int deployMax = 0;          // > 0: pick at most this many of the army before the battle
+    std::vector<Unit> finalForm;  // enters where the boss fell the first time; the chapter is won once it falls too
+    std::vector<Line> riseTalk;   // said as finalForm enters
 };
 
-constexpr int kChapterCount = 8;
+constexpr int kChapterCount = 13;
 
 std::vector<Unit> startingRoster();  // the player's army at the start of the campaign
 Level makeLevel(int chapter);
+void openArmory(std::vector<Unit>& army);      // trades the army's old weapons for silver (from chapter 9 on)
+constexpr int kArmoryChapter = 8;
+constexpr int kRedWorld = 11;
+
+// Chapter select: everyone who could have joined before a chapter, and levels to match it.
+std::vector<Unit> companionsBefore(int chapter);
+void catchUp(std::vector<Unit>& army, int chapter);  // raises anyone below the chapter's level; never lowers

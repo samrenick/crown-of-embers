@@ -23,7 +23,9 @@ Debug flags:
 - `./build/fe --autoplay --speed 20` — AI plays both sides; prints the result and exits
 - `./build/fe --screenshot out.png --frames 120` — saves a PNG after N frames
 - `./build/fe --scale 1.5` — opens the window at a given scale
-- `./build/fe --chapter 2` — starts at a given chapter with the starting army
+- `./build/fe --chapter 2` — starts at a given chapter, with everyone recruitable before it at a fitting level
+- `./build/fe --chapter 2 --map` — the same, skipping the opening scene and party select
+- `./build/fe --ending` — jumps to the ending; `--camp 9` shows the campfire scenes after that chapter
 - `./build/fe --touch` — the phone layout (what the web build uses): a slim info strip instead of the side panel and bottom bar
 - `./build/fe --autoplay --screenshot out.png --battle-shot 1.2` — saves a PNG 1.2s into the first battle scene
 
@@ -64,6 +66,16 @@ While moving a unit, pick an enemy in range to walk to the best tile and attack 
 7. **The Outer Walls**: a moat with three bridges, three gates held by bronze Wardens, and Snipers (Longbow, range 2-3) on the towers. **Rout the enemy**: every last soldier must fall, including the garrison that sallies out mid-battle.
 8. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
 
+9. **The Vaults Below**: something still burns under the castle. The dead walk here, led by the knight Voss. **Rowan reaches the stair** and picks **Escape**.
+10. **The Glowcap Warrens**: goblin caves lit by mushrooms, ruled by the chief Skrag.
+11. **The Ash Road**: lava on both sides (only fliers can cross it) and Veyra at the end.
+12. **The Red World**: through the dark portal, under two moons. Everyone moves one tile further, and stepping from one black gate reaches any of the others. Ommat, an enormous eye, is watching.
+13. **The Heart of the Mountain**: Aurex, the First King, and the thing inside the crown. The boss has a second form.
+
+Beating chapter 13 leads to the ending: Rowan's choice, the homecoming, and what became of every companion who made it there. Afterwards the save opens on chapter select.
+
+Every chapter has its own ground, trees, stone, water and weather (see `themeOf` in `src/game.cpp`).
+
 The Swordmaster, Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
 
 New enemy classes (Berserker, Warden, Sniper, Shaman) are palette swaps built in code from existing sprite art (see `loadSprites` in `src/game.cpp`), so they share the base classes' animations.
@@ -72,9 +84,15 @@ Each chapter opens with a short scene, and bosses have something to say the firs
 
 **Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
 
-**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Those four are palette swaps of existing art.
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Those four are palette swaps of existing art. In the later chapters, Aldric the Crusader (chapter 9) and Sylvi the Sentinel (chapter 11) join at the start, and Jory the Duelist (9), Grub the Goblin and Tavik the Blademaster (10), Vesper the Warlock (11) and Blink the Blinkling (12) can be talked over.
 
-**Saving:** progress saves automatically, every time control comes back to you during your turn. Quit whenever you like and the next launch picks up on the same turn, right where you left off. Between chapters, only the army is kept. Losing a chapter means you restart it, even after quitting. To start over, open the map menu (Z on an empty tile, or P) and choose **New Game**, then **Start Over**. The save lives in `~/Library/Application Support/Crown of Embers/save.txt` on macOS (`%APPDATA%\Crown of Embers\save.txt` on Windows, `~/.local/share/crown-of-embers/save.txt` on Linux). Runs with `--chapter`, `--autoplay` or `--screenshot` never read or write it.
+**Party select:** from chapter 9 you choose who marches (12, or 14 for the finale). Everyone else stays safely in camp.
+
+**Campfire scenes** play between chapters, depending on who is in the army, and some characters have words for each other or for a boss when they meet in battle.
+
+**Options** (in the map menu): full or quick battles, game speed, sound, chapter select, and New Game. They are kept in `settings.txt` next to the save. Chapter select brings your current army along and raises anyone who is behind to a fitting level.
+
+**Saving:** progress saves automatically, every time control comes back to you during your turn. Quit whenever you like and the next launch picks up on the same turn, right where you left off. Between chapters, only the army is kept. Losing a chapter means you restart it, even after quitting. To start over, open the map menu (Z on an empty tile, or P), then **Options**, and choose **New Game**, then **Start Over**. The save lives in `~/Library/Application Support/Crown of Embers/save.txt` on macOS (`%APPDATA%\Crown of Embers\save.txt` on Windows, `~/.local/share/crown-of-embers/save.txt` on Linux). Runs with `--chapter`, `--autoplay` or `--screenshot` never read or write it.
 
 Your whole army carries over between chapters with their levels and EXP, and anyone who fell in battle returns for the next one. Losing restarts the current chapter.
 
@@ -85,7 +103,7 @@ Your whole army carries over between chapters with their levels and EXP, and any
 - **Filling in sprite animations:** atlases that lack a row get procedural motion on an existing frame: one-frame idles breathe, missing hurt rows recoil with a red flash, missing dodges lean and hop back, and missing deaths topple over and grey out.
 - **Feel:** screen shake on crits and kills; hold Z during the enemy phase to speed it up 3x.
 - **Anime flair:** critical hits, and killing blows dealt to or by a boss, open with a cut-in: a slanted band in the striker's team colours, a close-up of them with speed lines, and their battle cry. The blow then lands on an impact frame (a split second of white with black silhouettes and manga focus lines). Melee dashes leave speed lines, phase banners slash across the map, level ups get a turning sunburst with stat gains that pop in one by one, and story scenes have drifting cherry petals, name ribbons, and portraits that hop on a shout or sweat when uneasy.
-- **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapters 1, 5 and 6), mountains on mountains or peaks (and in chapters 3 and 4). The city, wall and castle chapters keep the plain sky for now. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
+- **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapters 1, 5 and 6), mountains on mountains or peaks (and in chapters 3 and 4). The city, walls, castle, caves and Red World have backdrops drawn in code. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
 - **Sprite variants:** some classes (Sorcerer, Paladin, Dark Flier) reuse another class's animation atlas with a palette swap built at load time (`recolorImage` in `src/game.cpp`).
 - **Effective weapons:** bows deal triple might against fliers; the Rapier deals triple might against armored and cavalry units.
 - **Rescue:** after moving, choose **Rescue** from the action menu to pick up an adjacent ally. The carrier fights at half Skill and Speed, and the carried unit can't be targeted. Use **Drop** from the action menu to set them down on an adjacent tile. If the carrier falls, the carried unit is dropped where it stood.
@@ -104,6 +122,7 @@ Everything in `assets/audio/` is generated by `tools/compose.py`: the orchestral
 - `src/types.h`: units, weapons, stats
 - `src/map.*`: terrain table, movement costs
 - `src/combat.*`: forecast and combat resolution
+- `src/story.*`: campfire scenes, battle talks, the ending and epilogues
 - `src/save.*`: the save file format (units, map and campaign progress as plain text)
 - `src/level.*`: chapter maps, enemy placements, and the starting army
 - `src/game.*`: state machine, AI, rendering
