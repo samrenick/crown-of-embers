@@ -1,0 +1,8 @@
+# built by tools/pelican.py from art/ooze.svg
+cell 261 102 107 86
+idle 5
+walk 4
+attack 6 3
+hurt 3
+dodge 3
+death 5

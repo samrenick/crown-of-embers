@@ -25,7 +25,7 @@ Debug flags:
 - `./build/fe --scale 1.5` — opens the window at a given scale
 - `./build/fe --chapter 2` — starts at a given chapter, with everyone recruitable before it at a fitting level
 - `./build/fe --chapter 2 --map` — the same, skipping the opening scene and party select
-- `./build/fe --ending` — jumps to the ending; `--camp 9` shows the campfire scenes after that chapter
+- `./build/fe --ending` — jumps to the ending; `--camp 10` shows the campfire scenes after that chapter
 - `./build/fe --touch` — the phone layout (what the web build uses): a slim info strip instead of the side panel and bottom bar
 - `./build/fe --autoplay --screenshot out.png --battle-shot 1.2` — saves a PNG 1.2s into the first battle scene
 
@@ -64,21 +64,26 @@ While moving a unit, pick an enemy in range to walk to the best tile and attack 
 5. **The Burning Granary**: Malrec's men pour into the farm town of Millbrook from the north and east while its people flee south. **Survive 8 turns** at the crossroads fort, or break through to the General Brannoc at the north gate to end it early. Reinforcements arrive every turn (marked with a red "!"), and raiders go for the three villages.
 6. **Hollowmere**: a drowned fen of reed islands and plank roads, where fliers rule. The witch Morwen holds a fort in the northeast with Shamans whose Flux tomes ignore armor. Her apprentice Orin can be talked over.
 7. **The Outer Walls**: a moat with three bridges, three gates held by bronze Wardens, and Snipers (Longbow, range 2-3) on the towers. **Rout the enemy**: every last soldier must fall, including the garrison that sallies out mid-battle.
-8. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
+8. **The King's Drains**: the sewers under the castle. Sludge is slow going and full of oozes, and the biggest of them is wearing a crown.
+9. **The Ember Throne**: the usurper's castle. Three gates lead from the courtyard into a pillared hall, and a single door opens onto the throne room, where the sorcerer-king Malrec waits behind two Generals. Dark Fliers strike from the side rooms.
+10. **The Vaults Below**: something still burns under the castle. The dead walk here, led by the knight Voss. **Rowan reaches the stair** and picks **Escape**.
+11. **The Glowcap Warrens**: goblin caves lit by mushrooms, ruled by the chief Skrag.
+12. **The Weeping Mire**: a drowned graveyard by moonlight. Wraiths drift over the water. **Last 7 turns** until dawn, or put the gravekeeper Hollin to rest. Maren, a ghost with a lamp, can be talked over.
+13. **The Peaks of Long Winter**: ice gives no footing (Avo -20) and slows horses and plate. Frost Golems guard a winter that has forgotten how to end.
+14. **The Caldera**: a causeway over a lake of fire. The dark crust beside it melts back into lava from turn 3, one ring at a time (its glowing edge goes next); anyone standing on it scrambles clear for 5 damage. Old Scald, a dragon, would like some quiet.
+15. **The Ash Road**: lava on both sides (only fliers can cross it) and Veyra at the end.
+16. **The Red World**: through the dark portal, under two moons. Everyone moves one tile further, and stepping from one black gate reaches any of the others. Ommat, an enormous eye, is watching.
+17. **The Heart of the Mountain**: Aurex, the First King, and the thing inside the crown. The boss has a second form.
 
-9. **The Vaults Below**: something still burns under the castle. The dead walk here, led by the knight Voss. **Rowan reaches the stair** and picks **Escape**.
-10. **The Glowcap Warrens**: goblin caves lit by mushrooms, ruled by the chief Skrag.
-11. **The Ash Road**: lava on both sides (only fliers can cross it) and Veyra at the end.
-12. **The Red World**: through the dark portal, under two moons. Everyone moves one tile further, and stepping from one black gate reaches any of the others. Ommat, an enormous eye, is watching.
-13. **The Heart of the Mountain**: Aurex, the First King, and the thing inside the crown. The boss has a second form.
+Chapters are saved by an internal number, so new ones are numbered from the end and `kPlayOrder` in `src/level.h` says where in the story they come.
 
-Beating chapter 13 leads to the ending: Rowan's choice, the homecoming, and what became of every companion who made it there. Afterwards the save opens on chapter select.
+Beating chapter 17 leads to the ending: Rowan's choice, the homecoming, and what became of every companion who made it there. Afterwards the save opens on chapter select.
 
 Every chapter has its own ground, trees, stone, water and weather (see `themeOf` in `src/game.cpp`).
 
 The Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
 
-**Drawing sprites:** the Skeleton, Swordmaster, Cinder Queen, Stalker, Cinder Golem, Mira, Lyra (Troubadour) and Ysolde (Paladin), and the animations that were missing from the Lord, Archer, Soldier, Cavalier, Pegasus Knight, Mage, General and Brigand (cut from their existing frames), are drawn in `art/` as jointed SVG puppets with a text file of poses, and turned into pixel-art atlases by `tools/pelican.py` (`brew install librsvg`):
+**Drawing sprites:** the Skeleton, Swordmaster, Cinder Queen, Stalker, Cinder Golem, Ooze, Wraith, Maren (Lightbearer), Dragon and their recolours, Mira, Lyra (Troubadour) and Ysolde (Paladin), and the animations that were missing from the Lord, Archer, Soldier, Cavalier, Pegasus Knight, Mage, General and Brigand (cut from their existing frames), are drawn in `art/` as jointed SVG puppets with a text file of poses, and turned into pixel-art atlases by `tools/pelican.py` (`brew install librsvg`):
 
 ```sh
 python3 tools/pelican.py new wraith       # start from the mannequin
@@ -91,13 +96,13 @@ The file formats are described at the top of the script. A new sprite also needs
 
 New enemy classes (Berserker, Warden, Sniper, Shaman) are palette swaps built in code from existing sprite art (see `loadSprites` in `src/game.cpp`), so they share the base classes' animations.
 
-Each chapter opens with a short scene, and bosses have something to say the first time you cross blades with them (Z advances, X skips).
+A new campaign opens with a short prologue. Each chapter opens with a short scene, and bosses have something to say the first time you cross blades with them (Z advances, X skips).
 
 **Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
 
-**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Bram, Quill and Ash are palette swaps of existing art. In the later chapters, Aldric the Crusader (chapter 9) and Sylvi the Sentinel (chapter 11) join at the start, and Jory the Duelist (9), Grub the Goblin and Tavik the Blademaster (10), Vesper the Warlock (11) and Blink the Blinkling (12) can be talked over.
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 9) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Bram, Quill and Ash are palette swaps of existing art. In the later chapters, Aldric the Crusader (chapter 10) and Sylvi the Sentinel (chapter 15) join at the start, and Jory the Duelist (10), Grub the Goblin and Tavik the Blademaster (11), Maren the Lightbearer (12), Vesper the Warlock (15) and Blink the Blinkling (16) can be talked over.
 
-**Party select:** from chapter 9 you choose who marches (12, or 14 for the finale). Everyone else stays safely in camp.
+**Party select:** from chapter 10 you choose who marches (12, or 14 for the finale). Everyone else stays safely in camp.
 
 **Campfire scenes** play between chapters, depending on who is in the army, and some characters have words for each other or for a boss when they meet in battle.
 
@@ -124,7 +129,7 @@ Your whole army carries over between chapters with their levels and EXP, and any
 
 ## Music and sound
 
-The map theme, "Embers of War", comes in two arrangements of the same score that play in sync: a calm one (harp, strings, solo winds) while you move around the map, and a battle one (driving strings, brass, war drums) that swells in whenever combat starts and settles back afterwards. There's also a victory fanfare, a defeat lament, phase stingers, and effects for hits, arrows, fire, misses, crits, deaths, heals, level ups and the cut-in "shing".
+The map theme, "Embers of War", comes in two arrangements of the same score that play in sync: a calm one (harp, strings, solo winds) while you move around the map, and a battle one (driving strings, brass, war drums) that swells in whenever combat starts and settles back afterwards. The King's Drains, the Weeping Mire, the Peaks and the Caldera each have a tune of their own, in the same two arrangements (`TUNES` in `tools/compose.py`; name them on its command line to render only those). There's also a victory fanfare, a defeat lament, phase stingers, and effects for hits, arrows, fire, misses, crits, deaths, heals, level ups and the cut-in "shing".
 
 Everything in `assets/audio/` is generated by `tools/compose.py`: the orchestral pieces are written there as MIDI and rendered with FluidSynth, and the short effects are synthesized directly. To change them, install FluidSynth (`brew install fluid-synth`), get a General MIDI soundfont such as [MuseScore_General.sf3](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/), and run `make audio SOUNDFONT=path/to/MuseScore_General.sf3`.
 

@@ -9,7 +9,8 @@ Orchestral pieces are written here as MIDI and rendered with FluidSynth and a Ge
 soundfont (MuseScore_General.sf3 works well). Short UI and combat effects are synthesized
 directly. Only needed when changing the audio; the rendered files are committed.
 
-    python3 tools/compose.py path/to/MuseScore_General.sf3
+    python3 tools/compose.py path/to/MuseScore_General.sf3                # everything
+    python3 tools/compose.py path/to/MuseScore_General.sf3 mire winter    # just those chapter tunes
 """
 import array
 import math
@@ -165,6 +166,8 @@ TEMPO_US = 400000  # 150 BPM; exactly 17640 samples per beat, so the loop is sam
 CHORDS = {
     "Dm": ("D", (0, 3, 7)), "Gm": ("G", (0, 3, 7)), "Am": ("A", (0, 3, 7)),
     "Bb": ("Bb", (0, 4, 7)), "C": ("C", (0, 4, 7)), "F": ("F", (0, 4, 7)), "A": ("A", (0, 4, 7)),
+    "Em": ("E", (0, 3, 7)), "E": ("E", (0, 4, 7)), "Bm": ("B", (0, 3, 7)), "B": ("B", (0, 4, 7)), "Cm": ("C", (0, 3, 7)),
+    "D": ("D", (0, 4, 7)), "G": ("G", (0, 4, 7)), "Eb": ("Eb", (0, 4, 7)),
 }
 
 
@@ -380,6 +383,162 @@ def theme_tracks(version, loops=2):
 
     beats = bar_total * 4
     return list(T.values()), beats
+
+
+# ---------------------------------------------------------------------------
+# Chapter tunes. Each has the same two arrangements as the main theme, in lockstep. The beat must be a
+# whole number of samples (tempo_us * 44100 / 1e6) for the loop to be exact.
+# ---------------------------------------------------------------------------
+
+TUNES = {
+    # The King's Drains: tiptoeing pizzicato, a bassoon and a marimba up to no good.
+    "drains": dict(us=480000, meter=4, sections=[
+        ("A", "Gm Gm Eb D Gm Bb Cm D",
+         "G4:.5 r:.5 Bb4:.5 r:.5 D5:.5 C#5:.5 D5:1 Bb4:.5 r:.5 G4:.5 r:.5 D4:2 Eb4:.5 G4:.5 Bb4:.5 A4:.5 G4:1 Eb4:1 F#4:1 A4:1 D4:2 "
+         "G4:.5 r:.5 Bb4:.5 r:.5 D5:.5 C#5:.5 D5:1 F5:.5 D5:.5 Bb4:1 F4:2 C5:.5 Eb5:.5 G5:.5 F5:.5 Eb5:1 C5:1 D5:1 C5:.5 A4:.5 F#4:2"),
+        ("B", "Eb Bb Cm Gm Eb F D D",
+         "G5:1.5 F5:.5 Eb5:1 Bb4:1 D5:1.5 C5:.5 Bb4:2 Eb5:1 D5:1 C5:1 G4:1 Bb4:3 r:1 "
+         "G5:1 Bb5:1 G5:1 Eb5:1 F5:1 A5:1 C6:2 A5:1 F#5:1 D5:1 F#5:1 D5:3 r:1"),
+        ("A2", "Gm Gm Eb D Gm Bb Cm D", None)],
+        rain=dict(leads={"A": [(70, 0, 96)], "B": [(71, 0, 84)], "A2": [(70, 0, 90), (12, 12, 78)]}, arp=(45, "tiptoe", 82), pad=(48, 40), pulse="ticks"),
+        blaze=dict(leads={"A": [(60, 0, 104), (70, -12, 96)], "B": [(56, 0, 100), (60, -12, 96)], "A2": [(56, 0, 104), (60, -12, 100), (12, 12, 90)]},
+                   arp=(48, "drive", 88), pad=(48, 58), pulse="march")),
+    # The Weeping Mire: a music-box waltz for people who can't stop dancing.
+    "mire": dict(us=600000, meter=3, sections=[
+        ("A", "Am E Dm Am Am Dm E Am",
+         "E5:2 A5:1 G#5:2 E5:1 F5:1 E5:1 D5:1 E5:3 C5:2 E5:1 D5:1 F5:1 A5:1 G#5:2 B5:1 A5:3"),
+        ("B", "F C Dm Am F C E E",
+         "C6:2 A5:1 G5:2 E5:1 F5:1 A5:1 D6:1 C6:3 A5:1 C6:1 F6:1 E6:2 C6:1 B5:1 D6:1 C6:1 B5:3"),
+        ("A2", "Am E Dm Am Am Dm E Am", None)],
+        rain=dict(leads={"A": [(10, 0, 100)], "B": [(40, 0, 78), (10, 12, 60)], "A2": [(10, 0, 92), (42, -24, 84)]}, arp=(46, "waltz", 70), pad=(52, 50), pulse="none"),
+        blaze=dict(leads={"A": [(40, 0, 106), (60, -12, 92)], "B": [(56, -12, 100), (40, 0, 104)], "A2": [(40, 0, 108), (60, -12, 104), (14, -12, 80)]},
+                   arp=(48, "drive", 84), pad=(52, 84), pulse="waltz")),
+    # The Peaks of Long Winter: glass, a lone flute and a great deal of space.
+    "winter": dict(us=500000, meter=4, sections=[
+        ("A", "Em C G D Em C Am B",
+         "B5:3 A5:.5 G5:.5 E5:3 G5:1 D5:2 B5:2 A5:4 B5:3 A5:.5 G5:.5 C6:2 B5:1 G5:1 A5:1.5 G5:.5 E5:2 F#5:2 D#5:2"),
+        ("B", "C D Bm Em C G Am B",
+         "E6:2 D6:1 C6:1 D6:3 A5:1 B5:1 D6:1 F#5:2 G5:3 E5:1 E6:1 C6:1 G5:2 D6:2 B5:2 C6:1 A5:1 E5:1 A5:1 B5:4"),
+        ("A2", "Em C G D Em C Am B", None)],
+        rain=dict(leads={"A": [(73, 0, 86)], "B": [(68, 0, 80), (73, 0, 60)], "A2": [(40, 0, 80), (73, 0, 66)]}, arp=(9, "falling", 58), pad=(48, 52), pulse="none"),
+        blaze=dict(leads={"A": [(60, -12, 108), (40, 0, 98)], "B": [(56, -12, 108), (40, 0, 104)], "A2": [(56, -12, 110), (60, -12, 104), (40, 0, 104)]},
+                   arp=(48, "drive", 86), pad=(52, 78), pulse="march")),
+    # The Caldera: a dragon turning over in her sleep, then not in her sleep.
+    "caldera": dict(us=360000, meter=4, sections=[
+        ("A", "Dm Eb Dm Cm Dm Eb Gm A",
+         "D5:1 Eb5:.5 D5:.5 A4:2 G5:1 F5:.5 Eb5:.5 Bb4:2 D5:1.5 F5:.5 A5:2 G5:1 Eb5:1 C5:2 "
+         "D5:1 Eb5:.5 D5:.5 A5:2 Bb5:1 G5:1 Eb5:2 D5:1 G5:1 Bb5:2 A5:2 C#5:2"),
+        ("B", "Bb C Dm Dm Bb Gm A A",
+         "F5:2 Bb5:2 G5:1 E5:1 C5:2 A5:3 G5:.5 F5:.5 D5:4 D6:2 Bb5:2 Bb5:1 A5:1 G5:2 A5:2 C#6:2 E6:4"),
+        ("A2", "Dm Eb Dm Cm Dm Eb Gm A", None), ("B2", "Bb C Dm Dm Bb Gm A A", None)],
+        rain=dict(leads={"A": [(60, -12, 96)], "B": [(68, 0, 84), (42, -12, 80)], "A2": [(42, -12, 96), (60, -12, 84)], "B2": [(60, 0, 88), (68, 0, 70)]},
+                  arp=(42, "simmer", 70), pad=(52, 54), pulse="heart"),
+        blaze=dict(leads={"A": [(57, -12, 112), (60, -12, 110)], "B": [(56, 0, 106), (60, -12, 108)], "A2": [(56, 0, 108), (57, -12, 112), (60, -12, 108)],
+                          "B2": [(56, 0, 112), (57, -12, 108), (40, 0, 96)]},
+                   arp=(48, "drive", 100), pad=(52, 92), pulse="war")),
+}
+
+
+def tune_tracks(name, version, loops=2):
+    """The tracks for one arrangement of a chapter tune, and the length of one pass in beats."""
+    tune = TUNES[name]
+    how, meter, blaze = tune[version], tune["meter"], version == "blaze"
+    rng = random.Random(11)
+    channel = iter([2, 5, 7, 8, 10, 11, 13, 14, 15])
+    leads = {}
+    for parts in how["leads"].values():
+        for program, _, _ in parts:
+            if program not in leads:
+                leads[program] = Track(next(channel), program, 108, 40 + 16 * (len(leads) % 4), 85)
+    pad, arp = Track(0, how["pad"][0], 92, 64, 90), Track(1, how["arp"][0], 98, 46, 70)
+    bass, low = Track(3, 43 if blaze else 45, 108, 70, 50), Track(6, 42, 100, 76, 60)
+    timp, drums = Track(4, 47, 112, 64, 65), Track(9, 0, 116, 64, 60)
+
+    def hum(v, spread=5):
+        return v + rng.randint(-spread, spread)
+
+    tunes = {sec: melody for sec, _, melody in tune["sections"] if melody}
+    bar = 0
+    for _ in range(loops):
+        for sec, chords, _ in tune["sections"]:
+            chords, first = chords.split(), bar
+            for bi, ch in enumerate(chords):
+                b0, last = bar * meter, bi == len(chords) - 1
+                for p in chord_tones(ch, n("D3"), 4 if blaze else 3):
+                    pad.note(b0, meter, p, hum(how["pad"][1], 3))
+                root = root_in(ch, n("D2"), n("C#3"))
+                tones, v = chord_tones(ch, n("A3"), 6), how["arp"][1:]
+                kind, vel = v
+                if kind == "tiptoe":
+                    for k, idx in enumerate([None, 1, None, 2, None, 3, 2, None]):
+                        if idx is not None:
+                            arp.note(b0 + k * 0.5, 0.3, tones[idx], hum(vel))
+                elif kind == "waltz":
+                    for beat in (1, 2):
+                        for p in tones[:3]:
+                            arp.note(b0 + beat, 0.8, p, hum(vel))
+                    arp.note(b0 + 2.5, 0.8, tones[4], hum(vel - 14))
+                elif kind == "falling":
+                    for k, idx in enumerate([5, 3, 4, 2, 3, 1]):
+                        arp.note(b0 + k * 0.5 + (0.5 if bi % 2 else 0), 2, tones[idx] + 12, hum(vel - k * 3))
+                elif kind == "simmer":
+                    for k in range(8):
+                        arp.note(b0 + k * 0.5, 0.4, root + 12 + (1 if k in (3, 6) and ch == "Dm" else 0), hum(vel + (12 if k % 4 == 0 else 0)))
+                else:  # drive: sixteenths over eighths, for every battle
+                    r4 = root_in(ch, n("D3"), n("C#4"))
+                    third = CHORDS[ch][1][1]
+                    figure = [0, 0, 7, 0, 12, 7, third, 0, 0, 7, 12, 7][:12] if meter == 3 else [0, 0, 7, 0, 0, 0, 7, 12, 0, 0, 7, 0, 12, 7, third, 0]
+                    for k, iv in enumerate(figure):
+                        arp.note(b0 + k * 0.25, 0.18, r4 + iv, hum(vel if k % 4 == 0 else vel - 26))
+                if blaze:
+                    for k in range(meter * 2):
+                        bass.note(b0 + k * 0.5, 0.42, root, hum(98 if k % 2 == 0 else 78))
+                        low.note(b0 + k * 0.5, 0.4, root + 12 + (7 if k % 4 == 2 else 0), hum(84))
+                else:
+                    bass.note(b0, 0.8, root, hum(92))
+                    if meter == 4:
+                        bass.note(b0 + 2, 0.6, root + 7 if bi % 2 else root, hum(76))
+                    if how["pulse"] == "none":
+                        low.note(b0, meter, root, hum(54, 3))
+
+                tr = root_in(ch, n("F1"), n("E2"))
+                pulse = how["pulse"]
+                if pulse == "ticks":  # a side stick, and a drip
+                    for beat, d, vv in ((1, 37, 54), (3, 37, 58), (2.5, 76, 40), (3.75, 77, 34)):
+                        drums.note(b0 + beat, 0.1, d, hum(vv, 4))
+                elif pulse == "heart":
+                    timp.note(b0, 0.5, tr, hum(88))
+                    timp.note(b0 + 0.5, 0.5, tr, hum(62))
+                elif pulse == "waltz":
+                    timp.note(b0, 0.6, tr, hum(112))
+                    drums.note(b0, 0.2, 36, hum(110))
+                    for beat in (1, 2):
+                        drums.note(b0 + beat, 0.2, 38, hum(82))
+                    drums.note(b0 + 2.5, 0.1, 38, hum(56))
+                elif pulse in ("march", "war"):
+                    for beat, vv in ((0, 114), (1.5, 88), (2, 102), (3.5, 88)):
+                        timp.note(b0 + beat, 0.5, tr, hum(vv))
+                    for beat in range(4):
+                        drums.note(b0 + beat, 0.2, 38 if beat % 2 else 36, hum(96 if beat % 2 else 110))
+                        drums.note(b0 + beat + 0.5, 0.1, 38, hum(48, 4))
+                    if pulse == "war":  # big low toms rolling underneath
+                        for beat, d in ((0, 41), (0.75, 41), (1.5, 43), (2.25, 41), (3, 45), (3.25, 43), (3.5, 41)):
+                            drums.note(b0 + beat, 0.2, d, hum(104))
+                if last and blaze:
+                    for k in range(8):
+                        drums.note(b0 + meter - 2 + k * 0.25, 0.1, 38, 58 + k * 7)
+                        timp.note(b0 + meter - 2 + k * 0.25, 0.25, tr, 56 + k * 7)
+                if bi == 0:
+                    drums.note(b0, 2, 49, 110 if blaze else 34)
+                bar += 1
+            beat = first * meter
+            for pitch, dur in mel(tunes[sec[0]]):
+                if pitch is not None:
+                    for program, shift, vel in how["leads"][sec]:
+                        leads[program].note(beat, dur * 0.94, pitch + shift, hum(vel, 4))
+                beat += dur
+            assert beat == bar * meter, f"{name} {sec}: the melody is {beat - first * meter} beats, the chords {(bar - first) * meter}"
+    return [pad, arp, bass, low, timp, drums, *leads.values()], bar // loops * meter
 
 
 # ---------------------------------------------------------------------------
@@ -645,21 +804,15 @@ def to_qoa(wav, qoa):
     subprocess.run([os.path.join(ROOT, "build", "qoaconv"), wav, qoa], check=True)
 
 
-def main():
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    sf = sys.argv[1]
-    os.makedirs(OUT, exist_ok=True)
-    tmp = tempfile.mkdtemp()
-
-    # Map theme: render two loops (plus room for the reverb tail) and keep the second, so the
-    # start of the file already carries the end of the previous pass and loops seamlessly.
+def render_theme(sf, tmp, name, tracks_for, tempo_us):
+    # Render two loops (plus room for the reverb tail) and keep the second, so the start of the
+    # file already carries the end of the previous pass and loops seamlessly.
     rendered = {}
     for version in ("rain", "blaze"):
-        tracks, beats = theme_tracks(version)
-        print(f"rendering theme ({version})...", flush=True)
-        audio = render(sf, tracks, TEMPO_US, beats * 2 + 8)
-        spb = RATE * TEMPO_US // 1000000
+        tracks, beats = tracks_for(version)
+        print(f"rendering {name} ({version})...", flush=True)
+        audio = render(sf, tracks, tempo_us, beats * 2 + 8)
+        spb = RATE * tempo_us // 1000000
         start, length = beats * spb, beats * spb
         rendered[version] = audio[2 * start: 2 * (start + length)]
     # Blaze peaks near full scale; rain sits a few dB under it so the crossfade swells without
@@ -668,9 +821,25 @@ def main():
     target = rms(rendered["blaze"]) * gains["blaze"] * 10 ** (-5 / 20)
     gains["rain"] = min(target / rms(rendered["rain"]), 0.89 / peak(rendered["rain"]))
     for version, audio in rendered.items():
-        path = os.path.join(tmp, f"theme_{version}.wav")
+        path = os.path.join(tmp, f"{name}_{version}.wav")
         write_wav(path, scale(audio, gains[version]))
-        to_qoa(path, os.path.join(OUT, f"theme_{version}.qoa"))
+        to_qoa(path, os.path.join(OUT, f"{name}_{version}.qoa"))
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    sf = sys.argv[1]
+    os.makedirs(OUT, exist_ok=True)
+    tmp = tempfile.mkdtemp()
+
+    wanted = sys.argv[2:]
+    if not wanted:
+        render_theme(sf, tmp, "theme", theme_tracks, TEMPO_US)
+    for name in wanted or TUNES:
+        render_theme(sf, tmp, "theme_" + name, lambda version, name=name: tune_tracks(name, version), TUNES[name]["us"])
+    if wanted:
+        return
 
     oneshots = {
         "victory": (victory_tracks, 120, 0.85), "defeat": (defeat_tracks, 70, 0.75),

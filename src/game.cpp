@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -162,6 +163,11 @@ const char* battleCry(const Unit& u, int variant) {
         {"Veyra", {"Burn for him!", "Come and be warm, dear."}},
         {"Ommat", {"BE STILL.", "WE SEE YOU."}},
         {"Blink", {"...!!!", "!!!!!!"}},
+        {"The Gulp", {"GLORP!"}},
+        {"Hollin", {"Back in the ground!", "This one's yours!"}},
+        {"Maren", {"This way out!", "Mind the light!"}},
+        {"Winter", {"Be still. Be white.", "I have forgotten how to stop!"}},
+        {"Old Scald", {"KEEP. IT. DOWN!", "OFF MY MOUNTAIN!"}},
         {"Aurex", {"I am still your king!", "It will not come OFF!"}},
         {"Cindermaw", {"W A R M", "M O R E"}},
         {"Malrec", {"Burn to ash, little lord!", "Behold the ember crown!"}},
@@ -227,11 +233,21 @@ Image recolorImage(const char* png, const Recolor& rc) {
 
 bool pressed(int key) { return IsKeyPressed(key) || IsKeyPressedRepeat(key); }
 int manhattan(int x0, int y0, int x1, int y1) { return std::abs(x0 - x1) + std::abs(y0 - y1); }
+// Cooled lava that is touching the real thing: the next to go.
+bool crustAtEdge(const Map& m, int x, int y) {
+    if (m.at(x, y) != Terrain::Crust) return false;
+    static const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (const auto& d : dirs)
+        if (m.inBounds(x + d[0], y + d[1]) && m.at(x + d[0], y + d[1]) == Terrain::Lava) return true;
+    return false;
+}
+// Chapters set on or in the burning mountain.
+bool fiery(int chapter) { return chapter == 10 || chapter == kFinale || chapter == kCaldera; }
 Vector2 tileCenter(float x, float y) { return {x * TILE + TILE / 2.0f, y * TILE + TILE / 2.0f}; }
 
 // Each chapter's setting: its own ground, trees, water and stone, something growing or lying about, and weather.
-enum class Deco { Craters, Flowers, Cinders, Snow, Reeds, Wheat, Heath, Marble, None };
-enum class Weather { None, Petals, Ashfall, Snowfall, Rain, Smoke, Mist, Embers, Spores, Dust };
+enum class Deco { Grit, Craters, Flowers, Cinders, Snow, Reeds, Wheat, Heath, Marble, None };
+enum class Weather { None, Petals, Ashfall, Snowfall, Rain, Smoke, Mist, Embers, Spores, Dust, Blizzard };
 struct Theme {
     Color ground, detail, forest, tree, water, ripple, wall, mortar, road;
     Deco deco;
@@ -279,8 +295,20 @@ const Theme& themeOf(int chapter) {
         // 13 Heart of the Mountain: black glass over fire
         {{74, 54, 64, 255}, {54, 38, 48, 255}, {72, 76, 100, 255}, {40, 32, 34, 255}, {60, 60, 80, 255}, {120, 120, 150, 255},
          {58, 36, 48, 255}, {36, 20, 32, 255}, {138, 118, 108, 255}, Deco::None, Weather::Embers},
+        // The King's Drains: old brick and green water
+        {{104, 100, 88, 255}, {82, 78, 68, 255}, {84, 96, 72, 255}, {50, 70, 50, 255}, {70, 104, 60, 255}, {150, 190, 90, 255},
+         {92, 66, 58, 255}, {58, 40, 38, 255}, {120, 112, 98, 255}, Deco::None, Weather::None},
+        // The Weeping Mire: moonlit graves
+        {{72, 80, 100, 255}, {56, 62, 84, 255}, {62, 68, 90, 255}, {34, 32, 48, 255}, {28, 36, 64, 255}, {84, 104, 150, 255},
+         {80, 82, 100, 255}, {50, 52, 70, 255}, {104, 92, 90, 255}, Deco::Reeds, Weather::Mist, true},
+        // The Peaks of Long Winter
+        {{206, 222, 242, 255}, {172, 194, 224, 255}, {188, 206, 230, 255}, {58, 92, 116, 255}, {110, 170, 220, 255}, {210, 236, 250, 255},
+         {120, 146, 184, 255}, {82, 106, 146, 255}, {150, 164, 188, 255}, Deco::Snow, Weather::Blizzard},
+        // The Caldera
+        {{96, 78, 76, 255}, {70, 54, 54, 255}, {88, 70, 70, 255}, {40, 32, 34, 255}, {60, 60, 80, 255}, {120, 120, 150, 255},
+         {72, 50, 50, 255}, {46, 30, 32, 255}, {128, 104, 96, 255}, Deco::Grit, Weather::Embers},
     };
-    return themes[std::clamp(chapter, 0, 12)];
+    return themes[std::clamp(chapter, 0, kChapterCount - 1)];
 }
 
 Color shadeOf(Color c, float k) {
@@ -370,6 +398,7 @@ const std::vector<Texture2D>* Game::backdropFor() const {
         auto it = backdrops.find(n);
         return it == backdrops.end() ? nullptr : &it->second;
     };
+    if (chapter >= kDrains) return nullptr;  // the side roads have their own, drawn in code
     Terrain t = map.at(units[combatD].x, units[combatD].y);
     if (t == Terrain::Forest) return get("forest");
     if (t == Terrain::Mountain || t == Terrain::Peak) return get("mountains");
@@ -405,6 +434,9 @@ void Game::loadSprites() {
         // Drawn in art/ and built by tools/pelican.py (so are the Skeleton, Swordmaster and Cinder Queen above).
         {"Mira", "mira", false}, {"Troubadour", "lyra", false}, {"Paladin", "ysolde", false},
         {"Stalker", "alien", false}, {"Cinder Golem", "golem", false},
+        {"Ooze", "ooze", false}, {"Ooze King", "gulp", false}, {"Wraith", "wraith", false}, {"Gravekeeper", "gravekeeper", false},
+        {"Lightbearer", "maren", false}, {"Frost Golem", "frostgolem", false}, {"Winter Queen", "winter", false},
+        {"Drakeling", "drakeling", false}, {"Dragon", "drake", false},
     };
     for (const auto& [cls, name, facesLeft] : files) {
         // Prefer an animation atlas (<name>_anim.png + .txt layout); fall back to a single still.
@@ -526,6 +558,7 @@ void Game::newCampaign(int startChapter) {
     chapter = std::clamp(startChapter, 0, kChapterCount - 1);
     roster = companionsBefore(chapter);  // for chapter 1, just the starting eight
     catchUp(roster, chapter);
+    opening = chapter == chapterAt(0) && !autoplay;
     this->startChapter();
 }
 
@@ -587,8 +620,12 @@ std::string Game::classOf(const std::string& name) const {
 
 void Game::advanceChapter() {
     roster = survivors();
-    ++chapter;
+    chapter = chapterAt(positionOf(chapter) + 1);
     startChapter();
+}
+
+void Game::startMusic() {
+    audio.startTheme(chapter == kDrains ? "drains" : chapter == kMire ? "mire" : chapter == kIcyPeaks ? "winter" : chapter == kCaldera ? "caldera" : "");
 }
 
 // ---------------------------------------------------------------------------
@@ -671,7 +708,7 @@ bool Game::resume() {
         if (cleared) {  // finished: choose where to go from here
             state = State::Chapters;
             chapterPick = -1;
-            audio.startTheme();
+            startMusic();
         } else {
             startChapter();
         }
@@ -684,7 +721,7 @@ bool Game::resume() {
     std::vector<Terrain> tiles(w * h);
     for (Terrain& t : tiles) {
         int v = -1;
-        if (!(in >> v) || v < 0 || v > static_cast<int>(Terrain::Portal)) return false;
+        if (!(in >> v) || v < 0 || v >= static_cast<int>(Terrain::Count)) return false;
         t = static_cast<Terrain>(v);
     }
     size_t villageCount = 0;
@@ -733,7 +770,7 @@ bool Game::resume() {
     popups.clear();
     levelUps.clear();
     message = TextFormat("Welcome back! %s, turn %d.", chapterName.c_str(), turn);
-    audio.startTheme();
+    startMusic();
     int lord = lordIndex();
     cursorX = units[lord].x;
     cursorY = units[lord].y;
@@ -748,7 +785,7 @@ void Game::onStateEntered() {
     if (state == State::PlayerIdle) {
         saveBattle();
     } else if (state == State::Victory) {
-        if (chapter + 1 < kChapterCount) saveChapterStart(chapter + 1, survivors());
+        if (chapter != kFinale) saveChapterStart(chapterAt(positionOf(chapter) + 1), survivors());
         else saveChapterStart(chapter, survivors());  // the army is kept; the ending marks it cleared
     } else if (state == State::Defeat) {
         saveChapterStart(chapter, roster);  // losing restarts the chapter, even after quitting
@@ -767,7 +804,7 @@ void Game::startChapter() {
         roster.push_back(j);
         fresh.insert(j.name);
     }
-    if (chapter >= kArmoryChapter) openArmory(roster);
+    if (positionOf(chapter) >= positionOf(kArmoryChapter)) openArmory(roster);
     int n = static_cast<int>(roster.size());
     if (lv.deployMax <= 0 || n <= lv.deployMax) {
         prepPick.assign(n, 1);
@@ -801,7 +838,7 @@ void Game::startChapter() {
         return;
     }
     units.clear();
-    audio.startTheme();
+    startMusic();
     screenT = 0;
     state = State::Prep;
 }
@@ -865,12 +902,22 @@ void Game::deployChapter() {
     popups.clear();
     levelUps.clear();
     message.clear();
-    audio.startTheme();
+    startMusic();
     int lord = lordIndex();
     cursorX = units[lord].x;
     cursorY = units[lord].y;
     beginPhase(Team::Player);
-    if (!lv.intro.empty()) say(withCast(lv.intro), [this] { state = State::Banner; });
+    auto begin = [this, intro = withCast(lv.intro)] {
+        stage = Stage::Map;
+        state = State::Banner;
+        if (!intro.empty()) say(intro, [this] { state = State::Banner; });
+    };
+    if (opening) {
+        opening = false;
+        say(prologueHome(), [this, begin] { say(prologueCamp(), begin, Stage::Camp); }, Stage::Dawn);
+    } else {
+        begin();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -878,8 +925,9 @@ void Game::deployChapter() {
 // ---------------------------------------------------------------------------
 
 void Game::afterVictory() {
+    if (autoplay) std::printf("Won %s on turn %d\n", chapterName.c_str(), turn);
     std::vector<Line> outro = withCast(makeLevel(chapter).outro);
-    if (chapter + 1 == kChapterCount) {
+    if (chapter == kFinale) {
         startEnding();
         return;
     }
@@ -913,7 +961,7 @@ void Game::offerCrown() {
 void Game::debugEnding() {
     roster = companionsBefore(kChapterCount);
     units.clear();
-    chapter = kChapterCount - 1;
+    chapter = kFinale;
     startEnding();
 }
 
@@ -1243,7 +1291,10 @@ void Game::beginPhase(Team t) {
         audio.playVictory();
         return;
     }
-    if (t == Team::Player) ++turn;
+    if (t == Team::Player) {
+        ++turn;
+        if (turn >= 3) meltCrust();
+    }
     for (auto& u : units) {
         if (!u.alive || u.team != t) continue;
         u.done = false;
@@ -1261,6 +1312,36 @@ void Game::beginPhase(Team t) {
     audio.play(t == Team::Player ? Sfx::PhasePlayer : Sfx::PhaseEnemy);
     bannerTimer = 1.3f;
     state = State::Banner;
+}
+
+void Game::meltCrust() {
+    std::vector<int> gone;
+    for (int y = 0; y < map.h; ++y)
+        for (int x = 0; x < map.w; ++x)
+            if (crustAtEdge(map, x, y)) gone.push_back(idx(x, y));
+    if (gone.empty()) return;
+    for (int t : gone) map.tiles[t] = Terrain::Lava;
+    message = "The crust gives way!";
+    for (int t : gone) {
+        int i = unitAt(t % map.w, t / map.w);
+        if (i < 0 || units[i].moveType == MoveType::Flier) continue;
+        // Scramble to the nearest solid ground, singed but never killed by it.
+        Unit& u = units[i];
+        int best = -1, bestD = INT_MAX;
+        for (int k = 0; k < map.w * map.h; ++k) {
+            int d = manhattan(k % map.w, k / map.w, u.x, u.y);
+            if (d < bestD && unitAt(k % map.w, k / map.w) < 0 && map.tiles[k] != Terrain::Crust && moveCost(map.tiles[k], u.moveType) > 0)
+                best = k, bestD = d;
+        }
+        if (best < 0) continue;
+        u.x = best % map.w;
+        u.y = best / map.w;
+        u.drawX = static_cast<float>(u.x);
+        u.drawY = static_cast<float>(u.y);
+        int hurt = std::min(5, u.hp - 1);
+        u.hp -= hurt;
+        if (hurt > 0) addPopup(u.x, u.y, std::to_string(hurt), {255, 150, 70, 255});
+    }
 }
 
 void Game::placeEnemy(Unit u) {
@@ -1900,7 +1981,9 @@ void Game::updateSelected(const Input& in) {
                : standable(active, reach, t) ? t
                                              : closestStandable(active, cursorX, cursorY);
     if (dest >= 0) path = pathTo(reach, dest);
-    bool offRange = in.click && (in.tapX < 0 || (!moveMask[t] && strikeTile < 0));
+    // On the phone a tap past the range walks as far that way as it can, like the keyboard does (the Back
+    // button backs out). With a mouse, clicking away still cancels.
+    bool offRange = in.click && !touchUI && (in.tapX < 0 || (!moveMask[t] && strikeTile < 0));
     if (in.click && in.tapX < 0 && touchUI) return;  // a tap on the info strip
     if (touchUI && in.click && strikeTile >= 0 && (prevX != cursorX || prevY != cursorY)) return;  // first tap: preview
     if (in.cancel || offRange) {
@@ -2080,8 +2163,8 @@ Rectangle Game::choiceButton(int i) const {
 }
 
 Rectangle Game::chapterCard(int i) const {
-    float w = (viewWidth() - 36.0f) / 2;
-    return {12 + (i % 2) * (w + 12), 64 + (i / 2) * 66.0f, w, 58};
+    float w = (viewWidth() - 48.0f) / 3;
+    return {12 + (i % 3) * (w + 12), 64 + (i / 3) * 72.0f, w, 62};
 }
 
 // Choosing who fights: tap people in and out, then march.
@@ -2137,7 +2220,7 @@ void Game::updateChoice(const Input& in) {
 // card at the end replays that.
 void Game::updateChapters(const Input& in) {
     int n = kChapterCount + (cleared ? 1 : 0);
-    int step = in.dx + in.dy * 2;
+    int step = in.dx + in.dy * 3;
     if (step) chapterPick = std::clamp(chapterPick < 0 ? 0 : chapterPick + step, 0, n - 1);
     int go = in.confirm && !in.click ? chapterPick : -1;
     if (in.click) {
@@ -2161,10 +2244,10 @@ void Game::updateChapters(const Input& in) {
     if (go == kChapterCount) {
         if (!units.empty()) roster = survivors();
         units.clear();
-        chapter = kChapterCount - 1;
+        chapter = kFinale;
         startEnding();
     } else {
-        playChapter(go);
+        playChapter(chapterAt(go));
     }
 }
 
@@ -2315,7 +2398,7 @@ void Game::update(float dt) {
                 if (in.cancel || epiloguePage >= roster.size()) {
                     say(lastWords(inArmy("Rin")), [this] {
                         cleared = true;
-                        saveChapterStart(kChapterCount - 1, roster);
+                        saveChapterStart(kFinale, roster);
                         audio.playVictory();
                         screenT = 0;
                         state = State::TheEnd;
@@ -2325,7 +2408,7 @@ void Game::update(float dt) {
             break;
         case State::TheEnd:
             if (in.confirm && screenT > 2.5f) {
-                audio.startTheme();
+                startMusic();
                 chapterPick = -1;
                 screenT = 0;
                 state = State::Chapters;
@@ -2360,10 +2443,12 @@ Color Game::tileColor(Terrain t) const {
         case Terrain::Wall: return th.wall;
         case Terrain::Road: return th.road;
         case Terrain::Rubble: return shadeOf(th.ground, 0.86f);
+        case Terrain::Grave: return shadeOf(th.ground, 0.92f);
+        case Terrain::Sludge: return th.water;
         case Terrain::Mountain:
             if (th.deco == Deco::Snow) return {196, 208, 224, 255};
-            return chapter == 10 ? Color{84, 70, 72, 255} : chapter == kRedWorld ? Color{168, 84, 56, 255} : terrainInfo(t).color;
-        case Terrain::Peak: return chapter == kRedWorld ? Color{112, 50, 44, 255} : chapter >= 10 ? Color{56, 44, 50, 255} : chapter == 2 ? Color{150, 164, 188, 255} : terrainInfo(t).color;
+            return fiery(chapter) ? Color{84, 70, 72, 255} : chapter == kRedWorld ? Color{168, 84, 56, 255} : terrainInfo(t).color;
+        case Terrain::Peak: return chapter == kRedWorld ? Color{112, 50, 44, 255} : fiery(chapter) ? Color{56, 44, 50, 255} : chapter == 2 || chapter == kIcyPeaks ? Color{150, 164, 188, 255} : terrainInfo(t).color;
         default: return terrainInfo(t).color;
     }
 }
@@ -2441,6 +2526,9 @@ void Game::drawGround(int x, int y, float px, float py) const {
             }
             break;
         }
+        case Deco::Grit:
+            for (int k = 0; k < 3; ++k) DrawPoly(at(k), 5, 1.5f + hash01(id, 140 + k) * 2, r * 90, th.detail);
+            break;
         case Deco::None: break;
     }
 }
@@ -2490,6 +2578,13 @@ void Game::drawWeather() const {
                 DrawLineEx(p, {p.x + 16, p.y - 1}, 1.2f, Fade({250, 180, 130, 255}, 0.28f));
             }
             break;
+        case Weather::Blizzard:
+            for (int i = 0; i < 90; ++i) {
+                Vector2 p{drift(i, 190), fall(i, 90)};
+                DrawLineEx({p.x + 1, p.y + 2}, {p.x + 8, p.y + 5}, 1.6f, Fade({100, 130, 180, 255}, 0.22f));
+                DrawLineEx(p, {p.x + 7, p.y + 3}, 1.4f + hash01(i, 205), Fade(WHITE, 0.85f));
+            }
+            break;
         case Weather::None: break;
     }
 }
@@ -2528,6 +2623,55 @@ void Game::drawTile(int x, int y) const {
             break;
         }
         case Terrain::Ash: drawGround(x, y, px, py); break;
+        case Terrain::Grave: {
+            drawGround(x, y, px, py);
+            bool cross = hash01(y * 16 + x, 150) > 0.5f;
+            DrawEllipse(static_cast<int>(px + 24), static_cast<int>(py + 40), 16, 5, Fade(BLACK, 0.28f));
+            Color stone{132, 138, 156, 255}, lit{176, 184, 200, 255};
+            if (cross) {
+                DrawRectangleRec({px + 20, py + 8, 8, 32}, stone);
+                DrawRectangleRec({px + 11, py + 15, 26, 7}, stone);
+                DrawRectangleRec({px + 20, py + 8, 3, 32}, lit);
+                DrawRectangleRec({px + 11, py + 15, 26, 2}, lit);
+            } else {
+                DrawCircleSector({px + 24, py + 20}, 12, 180, 360, 12, stone);
+                DrawRectangleRec({px + 12, py + 20, 24, 20}, stone);
+                DrawRectangleRec({px + 12, py + 20, 3, 20}, lit);
+                for (int k = 0; k < 3; ++k) DrawRectangleRec({px + 18, py + 20 + k * 5.0f, k == 2 ? 7.0f : 12.0f, 1.5f}, {92, 96, 114, 255});
+            }
+            break;
+        }
+        case Terrain::Ice: {
+            float gleam = static_cast<float>(std::fmod(GetTime() * 0.35 + (x + y) * 0.11, 2.0));
+            DrawRectangleGradientV(static_cast<int>(px), static_cast<int>(py), TILE, TILE, Fade(WHITE, 0.22f), Fade({80, 140, 200, 255}, 0.18f));
+            float a = hash01(y * 16 + x, 151) * 20;
+            DrawLineEx({px + 6 + a, py + 6}, {px + 18 + a, py + 24}, 1.3f, Fade(WHITE, 0.75f));
+            DrawLineEx({px + 18 + a, py + 24}, {px + 12 + a, py + 40}, 1.3f, Fade(WHITE, 0.55f));
+            DrawLineEx({px + 18 + a, py + 24}, {px + 27 + a * 0.8f, py + 29}, 1, Fade({96, 150, 204, 255}, 0.7f));
+            if (gleam < 1) DrawLineEx({px + gleam * 34, py + 14}, {px + gleam * 34 + 12, py + 2}, 3, Fade(WHITE, 0.6f * std::sin(gleam * PI)));
+            break;
+        }
+        case Terrain::Sludge: {
+            float flow = static_cast<float>(GetTime());
+            for (int i = 0; i < 3; ++i) {
+                float w = 9 + 3 * std::sin(flow * 0.7f + i * 2 + x), bx = px + 13 + i * 10 + 4 * std::sin(flow * 0.4f + y + i), by = py + 11 + i * 13;
+                DrawEllipse(static_cast<int>(bx), static_cast<int>(by), w, 3, Fade(th.ripple, 0.45f));
+            }
+            float pop = std::fmod(flow * 0.6f + hash01(y * 16 + x, 152), 1.0f);  // a bubble, now and then
+            if (hash01(y * 16 + x, 153) > 0.55f) DrawCircleLinesV({px + 30, py + 30 - pop * 8}, 2 + pop * 4, Fade({214, 240, 140, 255}, 1 - pop));
+            break;
+        }
+        case Terrain::Crust: {
+            bool going = crustAtEdge(map, x, y);  // the edge glows brighter: that part goes next
+            float glow = (going ? 0.75f : 0.35f) + (going ? 0.25f : 0.1f) * static_cast<float>(std::sin(GetTime() * (going ? 5 : 2) + x + y));
+            float a = hash01(y * 16 + x, 154) * 14;
+            Color hot = Fade(going ? Color{255, 170, 60, 255} : Color{236, 90, 34, 255}, glow);
+            DrawLineEx({px, py + 14 + a}, {px + 20, py + 20 + a * 0.5f}, going ? 3.5f : 2, hot);
+            DrawLineEx({px + 20, py + 20 + a * 0.5f}, {px + 48, py + 10 + a}, going ? 3.5f : 2, hot);
+            DrawLineEx({px + 20, py + 20 + a * 0.5f}, {px + 26 - a, py + 48}, going ? 3 : 1.6f, hot);
+            DrawLineEx({px + 28, py}, {px + 32, py + 15 + a}, going ? 2.5f : 1.4f, hot);
+            break;
+        }
         case Terrain::Portal: {
             drawGround(x, y, px, py);
             float spin = static_cast<float>(GetTime());
@@ -2580,12 +2724,12 @@ void Game::drawTile(int x, int y) const {
                 break;
             }
             DrawTriangle({px + 24, py + 6}, {px + 4, py + 42}, {px + 44, py + 42}, {116, 94, 70, 255});
-            if (chapter < 9) DrawTriangle({px + 24, py + 6}, {px + 18, py + 17}, {px + 30, py + 17}, {240, 240, 245, 255});
+            if (chapter < 9 || chapter == kIcyPeaks) DrawTriangle({px + 24, py + 6}, {px + 18, py + 17}, {px + 30, py + 17}, {240, 240, 245, 255});
             break;
         case Terrain::Peak:
             DrawTriangle({px + 24, py + 2}, {px + 1, py + 46}, {px + 47, py + 46},
-                         chapter == kRedWorld ? Color{140, 66, 50, 255} : chapter >= 10 ? Color{74, 58, 62, 255} : Color{92, 84, 80, 255});
-            if (chapter < 9) DrawTriangle({px + 24, py + 2}, {px + 13, py + 22}, {px + 35, py + 22}, {240, 240, 245, 255});
+                         chapter == kRedWorld ? Color{140, 66, 50, 255} : fiery(chapter) ? Color{74, 58, 62, 255} : chapter == kIcyPeaks ? Color{104, 124, 160, 255} : Color{92, 84, 80, 255});
+            if (chapter < 9 || chapter == kIcyPeaks) DrawTriangle({px + 24, py + 2}, {px + 13, py + 22}, {px + 35, py + 22}, {240, 240, 245, 255});
             DrawTriangle({px + 24, py + 2}, {px + 24, py + 46}, {px + 47, py + 46}, Fade(BLACK, 0.15f));
             break;
         case Terrain::Water: {
@@ -2647,6 +2791,7 @@ void Game::drawTile(int x, int y) const {
             }
             DrawLineEx({px + 6, py + 14}, {px + 18, py + 10}, 3, {96, 70, 50, 255});  // broken beam
             break;
+        case Terrain::Count: break;
     }
     DrawRectangleLinesEx({px, py, TILE, TILE}, 1, Fade(BLACK, 0.08f));
 }
@@ -3187,7 +3332,7 @@ void Game::drawStrip(int px) const {
     const char* hint = "";
     switch (state) {
         case State::PlayerIdle: hint = inspect >= 0 ? "Tap anywhere to hide its range" : "Tap a unit to move it. Tap open ground for the menu."; break;
-        case State::Selected: hint = "Tap a blue tile to move, an enemy twice to attack. Tap away to cancel."; break;
+        case State::Selected: hint = "Tap a blue tile to move, an enemy twice to attack. Tap past the blue to go as far as you can. Back cancels."; break;
         case State::Menu: hint = "Tap outside to go back"; break;
         case State::Target: hint = "Tap the target again to confirm. Tap away to go back."; break;
         case State::Combat: hint = sceneActive ? "Hold to fast-forward" : ""; break;
@@ -3349,6 +3494,74 @@ void Game::drawBattleScene() const {
             DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)},
                            {-drift, kGround + 34 - h, w, h}, {0, 0}, 0, fade(WHITE));
         }
+    } else if (chapter == kMire) {
+        // A huge low moon over black trees and leaning stones, with lights drifting between them.
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({12, 14, 38, 255}), fade({78, 92, 128, 255}));
+        for (int i = 5; i > 0; --i) DrawCircleV({kW * 0.5f, 150}, 66.0f + i * 13, fade({200, 220, 255, 255}, 0.05f));
+        DrawCircleV({kW * 0.5f, 150}, 66, fade({226, 232, 240, 255}));
+        DrawCircleV({kW * 0.5f - 20, 134}, 12, fade({202, 210, 224, 255}));
+        DrawCircleV({kW * 0.5f + 22, 168}, 8, fade({202, 210, 224, 255}));
+        for (int i = 0; i < 9; ++i) {
+            float tx = i * 124.0f + hash01(i, 24) * 40 - 20, h = 130 + hash01(i, 25) * 110, lean = (hash01(i, 26) - 0.5f) * 40;
+            Color bark = fade({24, 24, 44, 255});
+            Vector2 top{tx + lean, kGround - h};
+            DrawLineEx({tx, kGround}, top, 9, bark);
+            for (int k = 0; k < 4; ++k) {
+                float at = 0.45f + k * 0.15f, dir = k % 2 ? 1.0f : -1.0f;
+                Vector2 b{tx + lean * at, kGround - h * at};
+                Vector2 e{b.x + dir * (44 - k * 6), b.y - 26};
+                DrawLineEx(b, e, 4, bark);
+                DrawLineEx(e, {e.x + dir * 14, e.y - 18}, 2, bark);
+            }
+            float gx = tx + 58, gh = 26 + hash01(i, 27) * 22;
+            DrawRectangleRec({gx, kGround - gh, 26, gh}, fade({52, 56, 84, 255}));
+            DrawCircleV({gx + 13, kGround - gh}, 13, fade({52, 56, 84, 255}));
+        }
+        for (int i = 0; i < 14; ++i) {
+            Vector2 c{hash01(i, 31) * kW + std::sin(sceneT * 0.6f + i) * 34, kGround - 24 - hash01(i, 32) * 150 + std::cos(sceneT * 0.8f + i * 2) * 14};
+            DrawCircleV(c, 9, fade({120, 255, 210, 255}, 0.14f));
+            DrawCircleV(c, 3, fade({200, 255, 236, 255}, 0.6f + 0.4f * std::sin(sceneT * 2 + i)));
+        }
+    } else if (chapter == kIcyPeaks) {
+        // Northern lights over blue peaks, and snow going sideways.
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({16, 28, 70, 255}), fade({166, 206, 236, 255}));
+        for (int i = 0; i < 40; ++i) DrawCircleV({hash01(i, 21) * kW, hash01(i, 22) * 150}, 0.8f + hash01(i, 23), fade(WHITE, 0.7f));
+        for (int band = 0; band < 3; ++band)
+            for (int i = 0; i < 48; ++i) {
+                float ax = i * kW / 48, ay = 54 + band * 26 + 22 * std::sin(i * 0.17f + sceneT * 0.4f + band * 1.7f), ah = 62 + 18 * std::sin(i * 0.5f + band);
+                Color c = band == 1 ? Color{140, 130, 255, 255} : Color{96, 255, 190, 255};
+                DrawRectangleGradientV(static_cast<int>(ax), static_cast<int>(ay), static_cast<int>(kW / 48) + 1, static_cast<int>(ah), fade(c, 0), fade(c, 0.24f));
+            }
+        for (int layer = 0; layer < 2; ++layer)
+            for (int i = 0; i < 8; ++i) {
+                float rx = i * 150.0f - 40 + layer * 70, h = (layer ? 110 : 190) + hash01(i, 24 + layer) * 70, w = 130;
+                Color rock = layer ? Color{92, 126, 176, 255} : Color{66, 94, 146, 255};
+                fillTri({rx - w, kGround}, {rx + w, kGround}, {rx, kGround - h}, fade(rock));
+                fillTri({rx - w * 0.36f, kGround - h * 0.64f}, {rx + w * 0.36f, kGround - h * 0.64f}, {rx, kGround - h}, fade({236, 244, 252, 255}));
+            }
+        for (int i = 0; i < 60; ++i) {
+            float sx = std::fmod(hash01(i, 33) * kW + sceneT * (180 + hash01(i, 34) * 160), kW), sy = std::fmod(hash01(i, 35) * kGround + sceneT * 60, kGround);
+            DrawLineEx({sx, sy}, {sx + 9, sy + 3}, 1.6f, fade(WHITE, 0.8f));
+        }
+    } else if (chapter == kDrains) {
+        // Brick arches going back into the dark, each with a spill of green water.
+        DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({46, 36, 38, 255}), fade({82, 74, 60, 255}));
+        for (int row = 0; row < 15; ++row)
+            for (int i = 0; i < 17; ++i)
+                DrawRectangleLinesEx({i * 64.0f - (row % 2) * 32, row * 24.0f, 64, 24}, 1, fade(BLACK, 0.22f));
+        for (int i = 0; i < 5; ++i) {
+            float ax = 90 + i * 210.0f, r = 66, top = kGround - 120;
+            DrawCircleV({ax, top}, r + 12, fade({116, 92, 78, 255}));
+            DrawRectangleRec({ax - r - 12, top, 2 * r + 24, kGround - top}, fade({116, 92, 78, 255}));
+            DrawCircleV({ax, top}, r, fade({14, 16, 18, 255}));
+            DrawRectangleRec({ax - r, top, 2 * r, kGround - top}, fade({14, 16, 18, 255}));
+            DrawRectangleGradientV(static_cast<int>(ax - 22), static_cast<int>(top + 30), 44, static_cast<int>(kGround - top - 30), fade({130, 176, 74, 255}, 0.9f), fade({70, 112, 52, 255}, 0.9f));
+            for (int k = 0; k < 4; ++k) {
+                float fy = std::fmod(sceneT * 90 + k * 24 + i * 11, kGround - top - 40);
+                DrawRectangleRec({ax - 18 + k * 10.0f, top + 32 + fy, 4, 10}, fade({200, 232, 130, 255}, 0.7f));
+            }
+            if (i % 2) for (int k = 0; k < 2; ++k) DrawCircleV({ax - 30 + k * 11.0f, top - 8}, 2.4f, fade({255, 214, 90, 255}, std::sin(sceneT * 0.9f + i) > -0.8f ? 1.0f : 0.0f));  // something looking out
+        }
     } else if (chapter == kRedWorld) {
         // A thin red sky with stars showing through it, two moons, and mesas on the horizon.
         DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade({18, 10, 34, 255}), fade({214, 112, 78, 255}));
@@ -3363,7 +3576,7 @@ void Game::drawBattleScene() const {
         }
     } else if (chapter >= kArmoryChapter) {
         // Underground or on the burning mountain: dark rock, lit by glowcaps below or by lava.
-        bool hot = chapter >= 10;
+        bool hot = fiery(chapter);
         DrawRectangleGradientV(0, 0, static_cast<int>(kW), static_cast<int>(kGround), fade(hot ? Color{34, 12, 18, 255} : Color{12, 14, 26, 255}),
                                fade(hot ? Color{190, 74, 34, 255} : Color{38, 62, 82, 255}));
         for (int i = 0; i < 12; ++i) {  // far rock, rising and hanging
@@ -3846,7 +4059,7 @@ void Game::drawStage(Stage where) const {
     int iw = viewWidth(), ih = viewHeight();
     float ground = 300, feet = 336;
     if (where == Stage::Camp) {
-        bool under = chapter == 8 || chapter == 9;  // camped below the surface: rock overhead instead of stars
+        bool under = chapter == 8 || chapter == 9 || chapter == kDrains;  // camped below the surface: rock overhead instead of stars
         bool red = chapter == kRedWorld;
         DrawRectangleGradientV(0, 0, iw, static_cast<int>(ground), under ? Color{10, 10, 18, 255} : red ? Color{16, 8, 30, 255} : Color{10, 14, 40, 255},
                                under ? Color{40, 36, 44, 255} : red ? Color{130, 58, 54, 255} : Color{44, 50, 92, 255});
@@ -4073,12 +4286,12 @@ void Game::drawChapters() const {
     int n = kChapterCount + (cleared ? 1 : 0);
     for (int i = 0; i < n; ++i) {
         Rectangle r = chapterCard(i);
-        bool cur = i == chapterPick, here = i == chapter && !units.empty();
+        bool cur = i == chapterPick, here = i < kChapterCount && chapterAt(i) == chapter && !units.empty();
         DrawRectangleRounded(r, 0.2f, 6, cur ? Color{150, 84, 36, 255} : Color{38, 42, 68, 255});
         DrawRectangleRoundedLinesEx(r, 0.2f, 6, 2, cur ? Color{255, 226, 150, 255} : here ? Color{120, 170, 255, 255} : Color{70, 76, 110, 255});
         static const std::vector<std::string> names = [] {
             std::vector<std::string> v;
-            for (int c = 0; c < kChapterCount; ++c) v.push_back(makeLevel(c).name);
+            for (int c = 0; c < kChapterCount; ++c) v.push_back(makeLevel(chapterAt(c)).name);
             return v;
         }();
         std::string name = i == kChapterCount ? "The Ending" : names[i];

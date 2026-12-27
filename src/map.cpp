@@ -19,6 +19,10 @@ static const TerrainInfo kTerrain[] = {
     {"Lava",     0, 0,  0,  {214, 84, 30, 255}},
     {"Stairs",   0, 10, 0,  {92, 90, 104, 255}},
     {"Portal",   0, 0,  0,  {60, 30, 90, 255}},
+    {"Graves",   1, 15, 0,  {84, 92, 104, 255}},
+    {"Ice",      0, -20, 0, {168, 212, 238, 255}},
+    {"Sludge",   0, -10, 0, {74, 104, 52, 255}},
+    {"Crust",    0, 0,  0,  {62, 44, 46, 255}},
 };
 
 // Columns: Infantry, Armored, Cavalry, Flier
@@ -41,6 +45,10 @@ static const int kMoveCost[][4] = {
     {-1, -1, -1, 1},  // Lava
     {1, 1, 1, 1},     // Stairs
     {1, 1, 1, 1},     // Portal
+    {1, 1, 2, 1},     // Grave
+    {1, 2, 2, 1},     // Ice
+    {2, 3, 3, 1},     // Sludge
+    {1, 1, 1, 1},     // Crust
 };
 
 const TerrainInfo& terrainInfo(Terrain t) { return kTerrain[static_cast<int>(t)]; }
@@ -72,6 +80,10 @@ Map Map::fromStrings(const std::vector<std::string>& rows) {
                 case 'l': m.tiles.push_back(Terrain::Lava); break;
                 case 's': m.tiles.push_back(Terrain::Stairs); break;
                 case 'P': m.tiles.push_back(Terrain::Portal); break;
+                case 'G': m.tiles.push_back(Terrain::Grave); break;
+                case 'i': m.tiles.push_back(Terrain::Ice); break;
+                case 'd': m.tiles.push_back(Terrain::Sludge); break;
+                case 'c': m.tiles.push_back(Terrain::Crust); break;
                 default:  m.tiles.push_back(Terrain::Plain); break;
             }
         }

@@ -79,12 +79,12 @@ int main(int argc, char** argv) {
         // Scoped so the Game (and its textures and sounds) is destroyed before the window closes.
         // Only a normal launch reads and writes the save; test runs and --chapter leave it alone.
         bool persist = !autoplay && !shotPath && chapter < 0 && !ending && !camp;
-        Game game(autoplay, std::max(chapter, 0), persist);
+        Game game(autoplay, chapterAt(chapter), persist);
         if (hidePanel) game.hidePanel();
         if (touch) game.useTouchLayout();
         if (ending) game.debugEnding();
         if (bareMap) game.debugMap();
-        if (camp > 0) game.debugCamp(camp - 1);
+        if (camp > 0) game.debugCamp(chapterAt(camp - 1));
         int frame = 0;
         int viewW = game.viewWidth(), viewH = game.viewHeight();
         if (viewW != SCREEN_W || viewH != SCREEN_H) {
@@ -148,12 +148,12 @@ int main(int argc, char** argv) {
             EndDrawing();
 
             if (autoplay && game.over()) {
-                std::printf("%s on turn %d, %d allies and %d enemies standing\n", game.won() ? "Victory" : "Defeat",
+                std::printf("%s: %s on turn %d, %d allies and %d enemies standing\n", game.chapterTitle().c_str(), game.won() ? "Victory" : "Defeat",
                             game.turnNumber(), game.standing(Team::Player), game.standing(Team::Enemy));
                 break;
             }
             if (autoplay && game.turnNumber() > 60) {
-                std::printf("Stalemate after 60 turns, %d allies and %d enemies standing\n", game.standing(Team::Player),
+                std::printf("%s: Stalemate after 60 turns, %d allies and %d enemies standing\n", game.chapterTitle().c_str(), game.standing(Team::Player),
                             game.standing(Team::Enemy));
                 break;
             }

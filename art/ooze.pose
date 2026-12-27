@@ -1,0 +1,37 @@
+idle
+  face:0
+  face:0,0,-1 eye1:0,0,-1 bits:4
+  -mid +tall face:0,-4,-8 bits:8,0,-3 boot:6,2,-4
+  face:0,0,-1 bits:4
+  -mid +low face:0,2,7 bits:-4,0,2 boot:-6,0,4
+
+walk
+  -mid +low face:0,3,7 bits:0,2,2 boot:-6,0,4
+  -mid +lunge face:0,10,0 bits:0,6,0 boot:0,4,0
+  face:0,2,0
+  -mid +tall face:0,-3,-8 bits:6,0,-3 boot:4,2,-4
+
+attack hit=3
+  -mid +low face:0,-2,7 bits:-4,0,2 boot:-6,0,4
+  -mid +tall root:0,-4,0 face:-10,-8,-10 bits:8,0,-3 boot:4,2,-4
+  -mid +tall root:0,-6,0 face:-14,-10,-12 bits:8,0,-3 boot:4,0,-6
+  -mid +lunge root:0,12,0 face:6,15,-1 bits:0,8,0 boot:10,8,-2 trail +splash
+  -mid +lunge root:0,12,0 face:4,13,0 bits:0,8,0 boot:8,6,-1
+  root:0,4,0 face:0,2,0
+
+hurt
+  -mid +tall root:0,-6,0 face:-16,-10,-6 eye1:0,-1,-2 bits:-10,0,-3 boot:-10,2,-4
+  -mid +low root:0,-6,0 face:-8,-6,7 bits:-6,0,2 boot:-6,0,4
+  root:0,-2,0 face:-3,-1,0
+
+dodge
+  -mid +low root:0,-6,0 face:0,0,7 bits:0,0,2 boot:-6,0,4
+  -mid +flat root:0,-12,0 face:0,2,14 bits:0,0,7 boot:-20,-4,10
+  -mid +low root:0,-6,0 face:0,2,7 bits:0,0,2 boot:-6,0,4
+
+death
+  -mid +tall root:0,-4,0 face:-16,-8,-8 bits:-8,0,-3 boot:-10,2,-4
+  -mid +low face:10,4,8 bits:0,0,3 boot:-20,0,5
+  -mid +flat face:16,10,15 -eye2 bits:0,4,6 boot:-50,-2,6
+  -mid +flat -face -eye1 -eye2 bits:0,6,7 boot:-84,-6,9 crown:40,10,26
+  -mid +flat -face -eye1 -eye2 bits:0,6,7 boot:-88,-6,10 crown:60,16,30

@@ -45,8 +45,7 @@ float approach(float v, float target, float step) {
 Audio::Audio() {
     ready = IsAudioDeviceReady();
     if (!ready) return;
-    bool a = loadMusic("theme_rain.qoa", rain), b = loadMusic("theme_blaze.qoa", blaze);
-    haveTheme = a && b;
+    loadTheme("");
     for (int i = 0; i < static_cast<int>(Sfx::Count); ++i) {
         haveSfx[i] = loadSound(kSfxFiles[i], sfx[i]);
         if (haveSfx[i]) SetSoundVolume(sfx[i], kSfxVolume[i]);
@@ -55,12 +54,25 @@ Audio::Audio() {
     haveDefeat = loadSound("defeat.qoa", defeat);
 }
 
+bool Audio::loadTheme(const std::string& tune) {
+    std::string base = tune.empty() ? "theme" : "theme_" + tune;
+    current = tune;
+    bool a = loadMusic((base + "_rain.qoa").c_str(), rain), b = loadMusic((base + "_blaze.qoa").c_str(), blaze);
+    if (a && !b) UnloadMusicStream(rain);
+    if (b && !a) UnloadMusicStream(blaze);
+    return haveTheme = a && b;
+}
+
+void Audio::unloadTheme() {
+    if (!haveTheme) return;
+    UnloadMusicStream(rain);
+    UnloadMusicStream(blaze);
+    haveTheme = false;
+}
+
 Audio::~Audio() {
     if (!ready) return;
-    if (haveTheme) {
-        UnloadMusicStream(rain);
-        UnloadMusicStream(blaze);
-    }
+    unloadTheme();
     for (int i = 0; i < static_cast<int>(Sfx::Count); ++i)
         if (haveSfx[i]) UnloadSound(sfx[i]);
     if (haveVictory) UnloadSound(victory);
@@ -90,8 +102,13 @@ void Audio::play(Sfx s) {
     if (ready && haveSfx[i]) PlaySound(sfx[i]);
 }
 
-void Audio::startTheme() {
-    if (!ready || !haveTheme) return;
+void Audio::startTheme(const std::string& tune) {
+    if (!ready) return;
+    if (tune != current) {
+        unloadTheme();
+        if (!loadTheme(tune)) loadTheme("");  // that tune's files are missing
+    }
+    if (!haveTheme) return;
     if (haveVictory) StopSound(victory);
     if (haveDefeat) StopSound(defeat);
     // Both arrangements start together and stream at the same rate, so they stay in lockstep.

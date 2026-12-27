@@ -16,6 +16,10 @@ std::vector<CampScene> campScenes(int chapter);  // played after clearing `chapt
 // What two particular people say the first time they cross blades; empty if they have nothing to say.
 std::vector<Line> rivalTalk(const std::string& a, const std::string& b);
 
+// The opening of a new campaign: the last good evening, and the camp before the first battle.
+std::vector<Line> prologueHome();
+std::vector<Line> prologueCamp();
+
 // The ending, in the order it plays.
 std::vector<Line> crownTalk();   // Rowan alone with the crown, before the choice
 std::vector<Line> crownTaken();  // the vision if Rowan reaches for it (then the choice comes round again)

@@ -28,9 +28,10 @@ public:
     void draw() const;
 
     // The run is over on defeat or after clearing the last chapter; earlier victories lead to the next chapter.
-    bool over() const { return state == State::Defeat || (state == State::Victory && chapter + 1 == kChapterCount); }
+    bool over() const { return state == State::Defeat || (state == State::Victory && chapter == kFinale); }
     bool won() const { return state == State::Victory; }
     int turnNumber() const { return turn; }
+    const std::string& chapterTitle() const { return chapterName; }
     int standing(Team t) const {
         return static_cast<int>(std::count_if(units.begin(), units.end(), [t](const Unit& u) { return u.alive && u.team == t; }));
     }
@@ -90,6 +91,8 @@ private:
     void newCampaign(int startChapter);
     void startChapter();  // (re)starts the current chapter with the army in `roster`
     void advanceChapter();
+    void startMusic();      // the current chapter's theme, from the top
+    void meltCrust();       // cooled lava gives way, a ring at a time
     void deployChapter();   // puts the chosen army on the map and opens the chapter
     void afterVictory();    // the chapter's last words, then camp and the next chapter, or the ending
     void playCamp(int afterChapter, std::function<void()> then);
@@ -284,6 +287,7 @@ private:
 
     // The phone and desktop share these; kept in settings.txt beside the save.
     int gameSpeed = 1;       // 1-3: how fast moves, battles and the enemy phase run
+    bool opening = false;    // a new campaign: play the prologue before the first battle
     bool cleared = false;    // the ending has been seen
 
     std::vector<char> prepPick;  // which of the roster will deploy

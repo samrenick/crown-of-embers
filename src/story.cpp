@@ -1,6 +1,36 @@
 #include "story.h"
 #include <map>
 
+std::vector<Line> prologueHome() {
+    return {
+        {"", "The orchard below the border keep. The last warm evening of the year."},
+        {"Mira", "That's the branch, you know. The very one."},
+        {"Rowan", "We agreed never to talk about the branch."},
+        {"Mira", "You agreed. I was laughing too hard."},
+        {"Garrick", "My lord. Your father wants the gate counted, the grain counted, and you at supper with clean hands. In that order."},
+        {"Rowan", "Does he ever want anything just because it's nice?"},
+        {"Garrick", "He said to let you stay out another hour. I wasn't to tell you it was him."},
+        {"", "It is a good hour. Rowan will spend a long time trying to remember all of it."},
+    };
+}
+
+std::vector<Line> prologueCamp() {
+    return {
+        {"", "That night Lord Vargus came with fire. By morning the keep was his, and Rowan's father was dead."},
+        {"", "Nine days later. A cold camp in the hills. Eight people, and one cooking pot."},
+        {"Nia", "Hold still, my lord. It's only a small stitch."},
+        {"Rowan", "They've all got somewhere else they could be, Nia. I should tell them to go."},
+        {"Pell", "I looked, this morning. I flew right to the border. It's just more road, with nobody on it that I like."},
+        {"Tobin", "I'd leave, but Elsa's set fire to my boots."},
+        {"Elsa", "I was drying them! I'm getting much better. That's only one boot."},
+        {"Sable", "I was robbing your keep the night it fell. I got out with six spoons. I've felt odd about it ever since, so here. Five spoons."},
+        {"Rowan", "I'm not him, Garrick. I've got his sword, and that's all I've got."},
+        {"Garrick", "Thirty years I stood where your father told me to. Never once because he had a sword."},
+        {"Mira", "And you've got seven of us and a pot. And five spoons."},
+        {"Rowan", "...Then in the morning, we go home."},
+    };
+}
+
 std::vector<CampScene> campScenes(int chapter) {
     switch (chapter) {
         case 0: return {
@@ -264,6 +294,77 @@ std::vector<CampScene> campScenes(int chapter) {
                 {"Rowan", "I'll go and see about some mending."},
             }},
         };
+        case 13: return {  // the King's Drains
+            {{}, {
+                {"", "Behind the inner gate, in a wash-house. There is a queue for the only bucket."},
+                {"Rowan", "I had a speech ready for Malrec. It was quite good. I can't give it smelling like this."},
+                {"Garrick", "Your father had a speech, before Ashgate. He dropped it in a horse trough."},
+                {"Rowan", "What did he say instead?"},
+                {"Garrick", "'Well, come on, then.' I'd have followed him off a cliff."},
+            }},
+            {{}, {
+                {"Sable", "That cat's still following us. It came out of the slime, and it's picked Elsa."},
+                {"Elsa", "I'm calling him Glorp."},
+                {"Tobin", "You can't call him Glorp."},
+                {"Elsa", "He answers to it. He doesn't answer to 'Tobin', I tried."},
+            }},
+        };
+        case 14: return {  // the Weeping Mire
+            {{}, {
+                {"", "They sleep the day through, and wake at dusk. With nobody walking about in it, the mire is only a sad, quiet, rather pretty place."},
+                {"Nia", "I've been reading the names. Someone's kept every one of them clean."},
+                {"Rowan", "All those years, and nobody ever told him he could stop."},
+                {"Nia", "Who tells you, my lord?"},
+                {"Rowan", "...You do. Mostly by hiding my boots."},
+            }},
+            {{"Maren"}, {
+                {"Elsa", "How do you keep it so steady? Mine always wants to be bigger."},
+                {"Maren", "I don't tell it to burn. I tell it somebody's coming."},
+                {"Elsa", "...Could you show me?"},
+                {"Maren", "Hold it low. Lower. There. Now think of someone who's late for supper."},
+            }},
+            {{"Maren", "Jory"}, {
+                {"Jory", "There were forty in the cells. I used to say their names at night, so somebody had."},
+                {"Maren", "There were eleven in the cart. I do that too."},
+                {"Jory", "Would you... want to do them together? I'll go first."},
+            }},
+        };
+        case 15: return {  // the Peaks of Long Winter
+            {{}, {
+                {"", "Under the summit. Everything is dripping. Nobody minds."},
+                {"Quill", "That's crocuses. On the north face. I've walked this ridge thirty years and I never saw ground here."},
+                {"Rowan", "She'd just been waiting for somebody to say she was finished."},
+                {"Mira", "You do that, you know. You walk up to frightening things and ask if they're all right."},
+                {"Rowan", "It's worked so far."},
+                {"Mira", "It worked on me. I was a terrifying ten-year-old."},
+            }},
+            {{"Tavik", "Grub"}, {
+                {"Grub", "Tavik! Grub has made Tavik from snow!"},
+                {"Tavik", "It has no neck."},
+                {"Grub", "Yes. Is very like."},
+                {"Tavik", "...It is. May I make one of you? I will need only a small amount of snow."},
+            }},
+            {{"Hale"}, {
+                {"Hale", "Cold-weather supplement. Slipping-over supplement. That's in the contract, look."},
+                {"Garrick", "I fell over eleven times, sellsword. How much is that worth?"},
+                {"Hale", "To me? Watching? I should be paying you."},
+            }},
+        };
+        case 16: return {  // the Caldera
+            {{}, {
+                {"", "The far side of the crater. Behind them, a deep and contented snore shakes the stones."},
+                {"Tobin", "We fought a dragon. I'm going to tell my grandchildren that we fought a dragon."},
+                {"Pell", "She yawned in the middle, Tobin."},
+                {"Tobin", "I'm going to tell them MOST of it."},
+                {"Garrick", "It's close now, my lord. Whatever's under this. I can feel it through my boots."},
+                {"Rowan", "She called it whimpering. Not roaring. I keep thinking about that."},
+            }},
+            {{"Maren"}, {
+                {"Maren", "It's crying. The thing down there. I know what that sounds like, from a long way off in the dark."},
+                {"Rowan", "What did you do, when you heard it?"},
+                {"Maren", "I went and got them."},
+            }},
+        };
         default: return {};
     }
 }
@@ -277,6 +378,8 @@ std::vector<Line> rivalTalk(const std::string& a, const std::string& b) {
                               {"Mira", "You taught me both. I only kept the useful one."}}},
         {{"Kael", "Ysolde"}, {{"Kael", "Captain. Please. Put it down."},
                               {"Ysolde", "Keep your lance up, Kael. I taught you better than that."}}},
+        {{"Maren", "Hollin"}, {{"Hollin", "Little Maren. I dug yours by the willow. I never had the heart to fill it in."},
+                              {"Maren", "I know, Mister Hollin. Thank you for the flowers."}}},
         {{"Orin", "Morwen"}, {{"Morwen", "My little lost thing. Come here."},
                               {"Orin", "My name is Orin. You never once used it."}}},
         {{"Dain", "Dorne"}, {{"Dorne", "You, Dain? Of all of them?"},
@@ -426,6 +529,7 @@ Epilogue epilogueFor(const std::string& name) {
         {"Grub", {"Sir Grub", "First goblin at the long table. He has a chair, a hat, and a bowl with his name on it. The peace with the Warrens has held ever since, mostly because of the soup."}},
         {"Tavik", {"The Last Fight", "Two hundred and six fights, then one that mattered. He grows pears now. A small knight in a large hat visits on Sundays, with bread."}},
         {"Sylvi", {"The Last Sentinel", "She unstrung her bow on the mountain. In the spring she planted a tree at the shut door, sat down under it, and, for the first time in two hundred years, took a nap."}},
+        {"Maren", {"The Light on the Causeway", "The dead lay down that winter, and Maren meant to. But someone was late on the fen road, and it was dark. There has been one lamp out there ever since that nobody lights. Everybody waves."}},
         {"Blink", {"The Visitor", "...! ...!! ... ...!!! (The March's best scholars believe this means: 'It is warm here, and there is always somebody awake.')"}},
         {"Vesper", {"The Student", "She came to class early every day for a year. Then one morning she was late, and old Ozric had to leave the room for a moment."}},
     };
@@ -437,6 +541,7 @@ const char* storyClass(const std::string& name) {
     static const std::map<std::string, const char*> cls = {
         {"Malrec", "Sorcerer"}, {"Aurex", "First King"}, {"Veyra", "Cinder Queen"}, {"Voss", "Berserker"},
         {"Skrag", "Goblin Chief"}, {"Ommat", "Watcher"}, {"King Rowan", "First King"},
+        {"The Gulp", "Ooze King"}, {"Hollin", "Gravekeeper"}, {"Winter", "Winter Queen"}, {"Old Scald", "Dragon"},
     };
     auto it = cls.find(name);
     return it == cls.end() ? "" : it->second;

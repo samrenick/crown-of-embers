@@ -1,0 +1,42 @@
+idle
+  neck:0 wing_f:0 wing_b:0
+  neck:1 head:1 wing_f:-3 wing_b:3 tail:2 tail2:3 body:0,0,1
+  neck:3 head:0 jaw:3 wing_f:-7 wing_b:6 tail:4 tail2:7 tail3:6 body:0,0,1
+  neck:3 head:-1 jaw:5 wing_f:-8 wing_b:7 tail:4 tail2:9 tail3:12 body:0,0,1
+  neck:2 head:0 jaw:2 wing_f:-5 wing_b:4 tail:2 tail2:5 tail3:8
+  neck:1 wing_f:-2 wing_b:2 tail:0 tail2:2 tail3:3
+
+walk
+  neck:6 leg_f:-24 leg_b:22 wing_f:-10 wing_b:8 tail:-4 tail2:4
+  neck:8 leg_f:-12 leg_b:10 shin_b:0,0,-4 wing_f:-14 wing_b:10 tail:0 tail2:8 body:0,0,1
+  neck:6 leg_f:4 leg_b:-8 shin_b:0,2,-5 wing_f:-10 wing_b:8 tail:4 tail2:4
+  neck:6 leg_f:20 leg_b:-24 wing_f:-6 wing_b:4 tail:6 tail2:-2
+  neck:8 leg_f:10 shin_f:0,0,-4 leg_b:-12 wing_f:-2 wing_b:4 tail:4 tail2:-4 body:0,0,1
+  neck:6 leg_f:-8 shin_f:0,2,-5 leg_b:6 wing_f:-6 wing_b:6 tail:0 tail2:0
+
+# a long breath in
+attack hit=3
+  body:-4 neck:-14 head:10 wing_f:-14 wing_b:12 tail:6
+  body:-10 neck:-30 head:24 jaw:6 wing_f:-34 wing_b:26 tail:14 tail2:12 leg_f:6 leg_b:6
+  body:-13 neck:-36 head:28 jaw:12 wing_f:-44 wing_b:34 tail:18 tail2:18 leg_f:8 leg_b:8
+  root:0,6,0 body:6 neck:26 head:-22 jaw:30 wing_f:22 wing_b:-16 tail:-14 tail2:-14 leg_f:-6 leg_b:-10 +fire
+  root:0,6,0 body:6 neck:24 head:-20 jaw:24 wing_f:16 wing_b:-10 tail:-10 tail2:-8 leg_f:-6 leg_b:-10
+  root:0,2,0 body:2 neck:8 head:-4 jaw:6 wing_f:2 tail:-2
+
+hurt
+  root:0,-5,0 body:-8 neck:-28 head:-20 jaw:26 wing_f:-26 wing_b:24 tail:12 tail2:14
+  root:0,-6,0 body:-7 neck:-22 head:-10 jaw:16 wing_f:-18 wing_b:18 tail:8 tail2:8
+  root:0,-2,0 body:-2 neck:-6 jaw:4 wing_f:-6 wing_b:6
+
+dodge
+  root:0,-6,-4 air body:-6 neck:-10 head:8 wing_f:-30 wing_b:20 leg_f:12 leg_b:12
+  root:0,-13,-13 air body:-10 neck:-14 head:12 wing_f:20 wing_b:-14 leg_f:24 leg_b:26 tail:-14
+  root:0,-6,-3 air body:-4 neck:-6 head:6 wing_f:-8 wing_b:6 leg_f:8 leg_b:8
+
+# she lays her head down
+death
+  body:-10 neck:-30 head:-16 jaw:30 wing_f:-40 wing_b:30 tail:14
+  body:4,0,4 neck:20 head:10 jaw:16 wing_f:-20 wing_b:16 leg_f:-20 leg_b:14
+  fall body:6,0,10 neck:52 head:-10 jaw:10 wing_f:-46 wing_b:30 leg_f:-54 shin_f:0,-6,-8 leg_b:46 shin_b:0,4,-10 tail:-6
+  fall body:4,0,14 neck:78 head:-50 jaw:4 wing_f:-74 wing_b:50 leg_f:-70 shin_f:0,-8,-12 leg_b:60 shin_b:0,6,-13 tail:-8 tail2:-12 -eyes
+  fall body:4,0,14 neck:82 head:-56 jaw:2 wing_f:-86 wing_b:60 leg_f:-70 shin_f:0,-8,-12 leg_b:60 shin_b:0,6,-13 tail:-8 tail2:-14 tail3:-10 -eyes

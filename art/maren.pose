@@ -1,0 +1,39 @@
+idle
+  root:0,0,-5 air arm_f:-34 fore_f:-50 arm_b:8 fore_b:-30
+  root:0,0,-6 air arm_f:-35 fore_f:-50 arm_b:9 fore_b:-31 hair:3 gown:1 mist:4
+  root:0,0,-8 air arm_f:-36 fore_f:-51 arm_b:10 fore_b:-33 hair:6 gown:3 mist:8 head:-1
+  root:0,0,-9 air arm_f:-36 fore_f:-52 arm_b:10 fore_b:-34 hair:7 gown:3 mist:6 head:-1
+  root:0,0,-8 air arm_f:-35 fore_f:-51 arm_b:9 fore_b:-32 hair:4 gown:1 mist:0
+  root:0,0,-6 air arm_f:-34 fore_f:-50 arm_b:8 fore_b:-30 hair:1 mist:-3
+
+walk
+  root:0,0,-6 air torso:8 head:-6 arm_f:-44 fore_f:-44 arm_b:20 fore_b:-20 hair:18 gown:16 mist:14
+  root:0,0,-8 air torso:9 head:-7 arm_f:-46 fore_f:-44 arm_b:24 fore_b:-20 hair:25 gown:20 mist:20
+  root:0,0,-9 air torso:9 head:-7 arm_f:-46 fore_f:-46 arm_b:24 fore_b:-22 hair:22 gown:22 mist:14
+  root:0,0,-7 air torso:8 head:-6 arm_f:-44 fore_f:-46 arm_b:20 fore_b:-22 hair:16 gown:18 mist:8
+
+attack hit=3
+  root:0,-2,-7 air torso:-6 arm_f:-20 fore_f:-70 arm_b:-20 fore_b:-60 hair:-4
+  root:0,-4,-11 air torso:-12 head:6 arm_f:-140 fore_f:-30 arm_b:-60 fore_b:-60 hair:-8 gown:6
+  root:0,-5,-12 air torso:-14 head:8 arm_f:-156 fore_f:-20 arm_b:-70 fore_b:-60 hair:-10 gown:8
+  root:0,6,-7 air torso:12 head:-8 arm_f:-94 fore_f:-8 arm_b:30 fore_b:-30 hair:30 gown:16 mist:16 +burst
+  root:0,6,-7 air torso:10 head:-6 arm_f:-88 fore_f:-10 arm_b:26 fore_b:-30 hair:22 gown:12 mist:10
+  root:0,2,-6 air torso:3 arm_f:-46 fore_f:-44 arm_b:12 fore_b:-30 hair:8 gown:4
+
+hurt
+  root:0,-4,-7 air torso:-18 head:-10 arm_f:14 fore_f:-50 arm_b:-46 fore_b:-30 hair:-14 gown:-10
+  root:0,-5,-7 air torso:-18 head:-4 arm_f:10 fore_f:-54 arm_b:-40 fore_b:-36 hair:-4 gown:-8
+  root:0,-2,-6 air torso:-5 arm_f:-14 fore_f:-50 arm_b:-6 fore_b:-34
+
+dodge
+  root:0,-7,-9 air torso:-8 arm_f:-30 fore_f:-60 arm_b:10 fore_b:-50 hair:16 gown:14
+  root:0,-14,-13 air torso:-12 head:6 arm_f:-30 fore_f:-70 arm_b:14 fore_b:-60 hair:28 gown:24 mist:16
+  root:0,-7,-8 air torso:-3 arm_f:-32 fore_f:-54 arm_b:10 fore_b:-40 hair:8 gown:8
+
+# she kneels, and dims
+death
+  root:0,-3,-5 air torso:-16 head:-12 arm_f:10 fore_f:-40 arm_b:-30 fore_b:-30 hair:-8
+  hips:0,0,10 air torso:14 head:20 arm_f:-20 fore_f:-30 arm_b:-10 fore_b:-30 hair:-10 gown:10
+  hips:0,0,16 air torso:26 head:26 arm_f:-34 fore_f:-20 arm_b:-20 fore_b:-20 hair:-22 gown:20 -aura
+  fall hips:0,0,18 torso:64 head:16 arm_f:-70 fore_f:-10 arm_b:-60 fore_b:-10 hair:-46 gown:50 -aura -light -mist
+  fall hips:0,0,20 torso:80 head:6 arm_f:-110 fore_f:0 arm_b:-90 fore_b:0 hair:-62 gown:74 -aura -light -mist

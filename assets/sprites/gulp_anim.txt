@@ -1,0 +1,9 @@
+# built by tools/pelican.py from art/gulp.svg
+cell 261 139 107 123
+size 1.5
+idle 5
+walk 4
+attack 6 3
+hurt 3
+dodge 3
+death 5

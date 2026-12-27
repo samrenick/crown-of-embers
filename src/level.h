@@ -37,11 +37,18 @@ struct Level {
     std::vector<Line> riseTalk;   // said as finalForm enters
 };
 
-constexpr int kChapterCount = 13;
+// Chapters are saved by number, so new ones are numbered from the end whatever part of the story they
+// belong to; kPlayOrder says when each is played.
+constexpr int kChapterCount = 17;
+constexpr int kDrains = 13, kMire = 14, kIcyPeaks = 15, kCaldera = 16;
+constexpr int kFinale = 12;
+constexpr int kPlayOrder[kChapterCount] = {0, 1, 2, 3, 4, 5, 6, kDrains, 7, 8, 9, kMire, kIcyPeaks, kCaldera, 10, 11, kFinale};
+int chapterAt(int position);     // 0-based place in the story -> chapter
+int positionOf(int chapter);     // and back (kChapterCount for a chapter that isn't in it)
 
 std::vector<Unit> startingRoster();  // the player's army at the start of the campaign
 Level makeLevel(int chapter);
-void openArmory(std::vector<Unit>& army);      // trades the army's old weapons for silver (from chapter 9 on)
+void openArmory(std::vector<Unit>& army);      // trades the army's old weapons for silver (from the Vaults on)
 constexpr int kArmoryChapter = 8;
 constexpr int kRedWorld = 11;
 
