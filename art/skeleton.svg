@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 124" data-feet="90,108" data-scale="2">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 124" data-feet="90,108" data-scale="2" data-detail="2">
   <!-- The Risen: old bone, a dead soldier's pauldron and shield, and an ember where the eyes were. -->
   <g id="cape" data-parent="torso" data-pivot="86,66" data-shade="2">
     <path d="M83 64h9l-2 10 1 9-3-2-2 6-3-5-3 6-1-7-3 2 3-10z" fill="#6b2430"/><path d="M84 68l-2 9M88 68l-1 10" stroke="#491726" fill="none"/>

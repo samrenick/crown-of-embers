@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/mira.svg
-cell 302 202 130 198
+cell 304 197 130 195
 size 0.8
 scale 1.45
 idle 5

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 0 270 140" data-feet="92,112" data-scale="2" data-outline="#0c0a1e">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 0 270 140" data-feet="92,112" data-scale="2" data-detail="2" data-outline="#0c0a1e">
   <!-- The Stalker: a long-skulled thing from the Red World with blades for forearms. -->
   <g id="tail2" data-parent="cape" data-pivot="70,92"><path d="M71 90q-10 2-15-7l-3-7 7 4q4 6 11 7z" fill="#1f6f78"/><path d="M57 82l-6-10 8 7z" fill="#e4f58a"/></g>
   <g id="cape" data-parent="hips" data-pivot="88,86" data-shade="2"><path d="M90 82l-2 8q-9 5-18 3v-4q9 0 14-7z" fill="#27858a"/></g>

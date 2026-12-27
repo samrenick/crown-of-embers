@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/alien.svg
-cell 264 176 126 172
+cell 260 172 124 170
 idle 6
 walk 8
 attack 6 3

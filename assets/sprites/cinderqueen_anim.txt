@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/cinderqueen.svg
-cell 260 196 106 186
+cell 260 194 106 186
 size 1.08
 idle 5
 walk 4

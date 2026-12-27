@@ -14,6 +14,7 @@ Every top-level <g id="..."> is a part. Document order is drawing order. On the 
     data-feet="56,88"     ground point the game stands the sprite on
     data-scale="2"        whole-number enlargement (default 2; people are ~56 units, so 112px)
     data-outline="#14101a" silhouette outline, or "none"
+    data-detail="2"       draw this many times finer (use a scale that divides by it), and light parts as rounded forms
     data-size, data-battle  optional "size" and "scale" lines for the game's .txt
     data-patch="soldier"  add or replace rows in that existing atlas instead of building a new one
     data-raw="1"          no automatic outline, seams or shade: for puppets cut from finished art
@@ -94,14 +95,19 @@ class Image:
 def load_png(data):
     if isinstance(data, str):
         data = open(data, "rb").read()
+    w, h = struct.unpack(">II", data[16:24])
+    it = iter(load_raw(data))
+    return Image(w, h, list(zip(it, it, it, it)))
+
+
+def load_raw(data):
+    """The pixels as RGBA bytes."""
     magick = shutil.which("magick")
     if magick:  # much quicker than the pure Python below, which gives the same pixels
         w, h = struct.unpack(">II", data[16:24])
-        res = subprocess.run([magick, "png:-", "-depth", "8", "rgba:-"], input=data, capture_output=True)
-        if not res.returncode and len(res.stdout) == w * h * 4:
-            it = iter(res.stdout)
-            return Image(w, h, list(zip(it, it, it, it)))
-    return load_png_slow(data)
+        res = subprocess.run([magick, "-limit", "thread", "1", "png:-", "-depth", "8", "rgba:-"], input=data, capture_output=True)
+        if not res.returncode and len(res.stdout) == w * h * 4: return res.stdout
+    return bytes(v for p in load_png_slow(data).px for v in p)
 
 
 def load_png_slow(data):
@@ -252,6 +258,11 @@ class Puppet:
         self.at = (self.feet[0] - self.ox, self.feet[1] - self.oy)  # the same point in canvas pixels
         for im in root.iter(SVG + "image"): self.embed(im)
         self.scale = int(self.opt.get("scale", 2))
+        self.fine = int(self.opt.get("detail", 1))
+        if self.scale % self.fine: die(f"{name}: data-scale must be a multiple of data-detail")
+        self.scale //= self.fine
+        self.uw, self.uh = self.w, self.h  # in SVG units; everything after rendering is in pixels
+        self.w, self.h, self.at = self.w * self.fine, self.h * self.fine, (self.at[0] * self.fine, self.at[1] * self.fine)
         self.defs = [e for e in root if e.tag in (SVG + "defs", SVG + "style")]
         self.parts = [e for e in root if e.tag == SVG + "g" and e.get("id") and e.get("id") not in self.opt.get("drop", "").split()]
         self.by_id = {p.get("id"): p for p in self.parts}
@@ -336,7 +347,7 @@ class Puppet:
             for c, p in enumerate(self.parts):
                 if not self.visible(p, f): continue
                 tile = ET.SubElement(sheet, SVG + "svg", {"x": str(c * self.w), "y": str(r * self.h), "width": str(self.w),
-                                                          "height": str(self.h), "viewBox": f"{self.ox} {self.oy} {self.w} {self.h}"})
+                                                          "height": str(self.h), "viewBox": f"{self.ox} {self.oy} {self.uw} {self.uh}"})
                 g = copy.deepcopy(p)
                 del g.attrib["id"]
                 own = g.get("transform")
@@ -353,7 +364,7 @@ class Puppet:
         finally:
             os.remove(svg)
         if res.returncode: die("rsvg-convert: " + res.stderr.decode())
-        big = load_png(res.stdout)
+        big = load_raw(res.stdout)
         out = {}
         for r, (a, f) in enumerate(frames):
             tiles = []
@@ -361,9 +372,11 @@ class Puppet:
                 t = {}
                 if self.visible(p, f):
                     for y in range(self.h):
-                        s = (r * self.h + y) * W + c * self.w
-                        for x, q in enumerate(big.px[s:s + self.w]):
-                            if q[3]: t[x, y] = q
+                        s = ((r * self.h + y) * W + c * self.w) * 4
+                        row = big[s:s + self.w * 4]
+                        if not any(row[3::4]): continue
+                        for x, alpha in enumerate(row[3::4]):
+                            if alpha: t[x, y] = tuple(row[x * 4:x * 4 + 4])
                 tiles.append((p, t))
             out.setdefault(a, []).append(self.compose(tiles, f, f"{a} {len(out.get(a, []))}"))
         return out[only]
@@ -377,7 +390,9 @@ class Puppet:
             solid = {xy: q[:3] + (255,) for xy, q in t.items() if q[3] >= 128}
             depth = int(p.get("data-shade", 0 if raw else 1))
             pid, up = p.get("id"), p.get("data-parent")
-            if depth:
+            if depth and self.fine > 1:
+                solid = light(solid, (1.5 + depth * 1.6) * self.fine)
+            elif depth:
                 shaded = {}
                 for (x, y), q in solid.items():
                     lit, dark = (x - 1, y - 1) not in solid, (x + depth, y + depth) not in solid
@@ -406,7 +421,7 @@ class Puppet:
 
         if "trail" in frame["flags"]:
             body = [(xy, q) for xy, (q, o) in canvas.items() if o not in ("fx", "line")]
-            for back, alpha in ((9, 130), (18, 70), (27, 34)):
+            for back, alpha in ((9 * self.fine, 130), (18 * self.fine, 70), (27 * self.fine, 34)):
                 for (x, y), q in body:
                     if (x - back, y) not in canvas: canvas[x - back, y] = (tone(q, 1)[:3] + (alpha,), "fx")
 
@@ -423,6 +438,42 @@ class Puppet:
             cut |= x in (0, self.w - 1) or y in (0, self.h - 1)
         if cut: print(f"  warning: {self.name} {label} touches the edge of the canvas and may be cut off; enlarge the viewBox")
         return img
+
+
+def light(solid, reach):
+    """Shades a part as if it were rounded: its height rises from the edge over `reach` pixels, and the slope is
+    lit from the upper left in clean bands, cel style."""
+    if not solid: return solid
+    far = {}
+    ring = [xy for xy in solid if any((xy[0] + i, xy[1] + j) not in solid for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    queue = [(xy, xy) for xy in ring]
+    for xy in ring: far[xy] = 0.0
+    for (x, y), (ex, ey) in queue:  # spreads inward; each pixel remembers its nearest edge
+        if far[x, y] >= reach: continue
+        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nb = (x + i, y + j)
+            d = math.hypot(nb[0] - ex, nb[1] - ey)
+            if nb in solid and d < far.get(nb, 1e9) - 1e-6:
+                far[nb] = d
+                queue.append((nb, (ex, ey)))
+    top = max(far.values()) or 1
+    reach = min(reach, top + 0.5)  # thin parts are round all the way across
+    up = {}
+    for xy in solid:
+        t = min(1, (far.get(xy, reach) + 0.5) / reach)
+        up[xy] = math.sqrt(1 - (1 - t) ** 2) * reach
+    out = {}
+    for (x, y), q in solid.items():
+        gx = gy = 0  # a wide slope filter keeps the bands smooth
+        for i in (-2, -1, 1, 2):
+            for j in (-1, 0, 1):
+                gx += up.get((x + i, y + j), 0) * i
+                gy += up.get((x + j, y + i), 0) * i
+        gx, gy = gx / 30, gy / 30
+        lit = (gx * 0.55 + gy * 0.83) / math.sqrt(gx * gx + gy * gy + 0.35)
+        step = 2 if lit > 0.86 else 1 if lit > 0.5 else 0 if lit > -0.42 else -1 if lit > -0.8 else -2
+        out[x, y] = tone(q, step) if step else q
+    return out
 
 
 def render_anim(name, anim):
@@ -444,7 +495,7 @@ def tone(q, step):
     if (q, step) not in _tones:
         h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in q[:3]))
         if step > 0:
-            v, s = min(1, v * 1.2 + 0.03), s * 0.86
+            v, s = (min(1, v * 1.16 + 0.03), s * 0.88) if step == 1 else (min(1, v * 1.34 + 0.07), s * 0.7)
         else:
             v *= {-1: 0.7, -2: 0.5, -3: 0.34, -4: 0.24}[step]
             s = min(1, s * 1.12 + 0.05)
