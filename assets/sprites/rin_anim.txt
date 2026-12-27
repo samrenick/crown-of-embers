@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/rin.svg
-cell 284 170 122 162
+cell 284 172 122 162
 idle 4
 walk 8
 attack 6 3

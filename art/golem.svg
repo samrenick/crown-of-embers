@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 270 150" data-feet="92,116" data-scale="2" data-detail="2" data-outline="#140c12">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 270 150" data-feet="92,116" data-scale="2" data-detail="2" data-round="0.5" data-outline="#140c12">
   <!-- The Cinder Golem: slag and basalt round a furnace heart. Fists the size of its head. -->
   <g id="arm_b" data-parent="torso" data-pivot="106,68" data-shade="2"><path d="M101 64l8-1 4 5-2 12h-8z" fill="#43363e"/></g>
   <g id="fore_b" data-parent="arm_b" data-pivot="107,79" data-shade="2"><path d="M101 78l9-1 5 6 1 13-4 5h-10l-4-6z" fill="#4c3d45"/><path d="M101 95h14M106 96v5M111 96v5" stroke="#241a22"/></g>

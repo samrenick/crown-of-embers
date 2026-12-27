@@ -15,6 +15,7 @@ Every top-level <g id="..."> is a part. Document order is drawing order. On the 
     data-scale="2"        whole-number enlargement (default 2; people are ~56 units, so 112px)
     data-outline="#14101a" silhouette outline, or "none"
     data-detail="2"       draw this many times finer (use a scale that divides by it), and light parts as rounded forms
+    data-round="1.2"      with detail, how far corners of straight-edged shapes are softened (0 = off; sharp points stay)
     data-size, data-battle  optional "size" and "scale" lines for the game's .txt
     data-patch="soldier"  add or replace rows in that existing atlas instead of building a new one
     data-raw="1"          no automatic outline, seams or shade: for puppets cut from finished art
@@ -240,6 +241,44 @@ def parse(path, swap={}):
         die(f"{path}: {e}")
 
 
+def soften(d, r):
+    """Rounds the corners of the straight-edged outlines in a path. Curved outlines, small details and sharp
+    points (blades, spikes) are left as drawn."""
+    tok = re.findall(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)", d)
+    subs, i, x, y, cmd = [], 0, 0.0, 0.0, ""
+    while i < len(tok):
+        if tok[i].isalpha(): cmd = tok[i]; i += 1
+        if cmd in "Zz":
+            x, y = subs[-1][0]
+            continue
+        rel, c = cmd.islower(), cmd.upper()
+        if c not in "MLHV": return d  # curves: already drawn the way they should look
+        if c in "ML": nx, ny, i = float(tok[i]), float(tok[i + 1]), i + 2
+        elif c == "H": nx, ny, i = float(tok[i]), 0.0 if rel else y, i + 1
+        else: nx, ny, i = 0.0 if rel else x, float(tok[i]), i + 1
+        x, y = (x + nx, y + ny) if rel else (nx, ny)
+        if c == "M": subs.append([(x, y)]); cmd = "l" if rel else "L"
+        else: subs[-1].append((x, y))
+    out = ""
+    for pts in subs:
+        pts = [p for k, p in enumerate(pts) if math.dist(p, pts[k - 1]) > 1e-6] or pts
+        w, h = (max(p[k] for p in pts) - min(p[k] for p in pts) for k in (0, 1))
+        if len(pts) < 3 or min(w, h) < 3.5:
+            out += "M" + "L".join("%g %g " % p for p in pts) + "z"
+            continue
+        for k, p in enumerate(pts):
+            a, b = pts[k - 1], pts[(k + 1) % len(pts)]
+            la, lb = math.dist(p, a), math.dist(p, b)
+            cos = ((a[0] - p[0]) * (b[0] - p[0]) + (a[1] - p[1]) * (b[1] - p[1])) / (la * lb)
+            if cos > 0.5: out += "%s%g %g " % ("L" if k else "M", *p)
+            else:
+                ta, tb = min(r * 1.6, la * 0.5) / la, min(r * 1.6, lb * 0.5) / lb
+                out += "%s%.3f %.3fQ%g %g %.3f %.3f" % ("L" if k else "M", p[0] + (a[0] - p[0]) * ta, p[1] + (a[1] - p[1]) * ta, *p,
+                                                       p[0] + (b[0] - p[0]) * tb, p[1] + (b[1] - p[1]) * tb)
+        out += "z"
+    return out
+
+
 class Puppet:
     def __init__(self, name):
         self.name, path = name, os.path.join(ART, name + ".svg")
@@ -261,6 +300,10 @@ class Puppet:
         self.fine = int(self.opt.get("detail", 1))
         if self.scale % self.fine: die(f"{name}: data-scale must be a multiple of data-detail")
         self.scale //= self.fine
+        bend = float(self.opt.get("round", 1.2 if self.fine > 1 else 0))
+        if bend:
+            for e in root.iter(SVG + "path"):
+                if e.get("fill") != "none" and not e.get("stroke"): e.set("d", soften(e.get("d"), bend))
         self.uw, self.uh = self.w, self.h  # in SVG units; everything after rendering is in pixels
         self.w, self.h, self.at = self.w * self.fine, self.h * self.fine, (self.at[0] * self.fine, self.at[1] * self.fine)
         self.defs = [e for e in root if e.tag in (SVG + "defs", SVG + "style")]
@@ -383,6 +426,15 @@ class Puppet:
 
     def compose(self, tiles, frame, label):
         canvas, raw = {}, "raw" in self.opt
+        limb = {}  # parts joined to each other are lit as one form
+        if self.fine > 1:
+            top = {}
+            for p, _ in tiles:
+                q = p
+                while q.get("data-join") and q.get("data-parent") in self.by_id: q = self.by_id[q.get("data-parent")]
+                top[p.get("id")] = q.get("id")
+            for p, t in tiles:
+                if not p.get("data-fx"): limb.setdefault(top[p.get("id")], set()).update(xy for xy, q in t.items() if q[3] >= 128)
         for p, t in tiles:
             if p.get("data-fx"):
                 for xy, q in t.items(): canvas[xy] = (over(q, canvas.get(xy, (CLEAR,))[0]), "fx" if xy not in canvas else canvas[xy][1])
@@ -391,7 +443,7 @@ class Puppet:
             depth = int(p.get("data-shade", 0 if raw else 1))
             pid, up = p.get("id"), p.get("data-parent")
             if depth and self.fine > 1:
-                solid = light(solid, (1.5 + depth * 1.6) * self.fine)
+                solid = light(solid, limb[top[p.get("id")]], (1.5 + depth * 1.6) * self.fine)
             elif depth:
                 shaded = {}
                 for (x, y), q in solid.items():
@@ -440,10 +492,10 @@ class Puppet:
         return img
 
 
-def light(solid, reach):
-    """Shades a part as if it were rounded: its height rises from the edge over `reach` pixels, and the slope is
+def light(pixels, solid, reach):
+    """Shades the pixels of a part, within the whole limb `solid`, as if it were rounded: its height rises from the edge over `reach` pixels, and the slope is
     lit from the upper left in clean bands, cel style."""
-    if not solid: return solid
+    if not pixels: return pixels
     far = {}
     ring = [xy for xy in solid if any((xy[0] + i, xy[1] + j) not in solid for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
     queue = [(xy, xy) for xy in ring]
@@ -463,7 +515,7 @@ def light(solid, reach):
         t = min(1, (far.get(xy, reach) + 0.5) / reach)
         up[xy] = math.sqrt(1 - (1 - t) ** 2) * reach
     out = {}
-    for (x, y), q in solid.items():
+    for (x, y), q in pixels.items():
         gx = gy = 0  # a wide slope filter keeps the bands smooth
         for i in (-2, -1, 1, 2):
             for j in (-1, 0, 1):
