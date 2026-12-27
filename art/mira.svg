@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -30 330 200" data-feet="96,120" data-scale="2" data-detail="2" data-size="0.8" data-battle="1.45" data-drop="staff glow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -30 330 200" data-feet="96,120" data-scale="2" data-detail="2" data-size="0.72" data-battle="1.36" data-drop="staff glow">
   <!-- Mira the Cavalier. Lyra and Ysolde are this puppet in other colours. -->
   <g id="tail" data-parent="horse" data-pivot="73,86" data-shade="2"><path d="M75 83q-10-1-12 10-1 9-5 13 8-1 11-8 1 4 0 6 6-6 6-17z" fill="#3d2418"/><path d="M71 86q-5 5-6 15" stroke="#5e3a26" fill="none"/></g>
   <g id="hl_b" data-parent="horse" data-pivot="82,97"><path d="M76 88q6-3.500 11-.5 1.800 6-1.300 10.500-1.700 2.500-1.500 5.500h-4q.2-3.500-1.500-6-3.200-4.500-2.700-9.500z" fill="#6b3f28"/></g>
