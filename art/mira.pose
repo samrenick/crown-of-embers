@@ -1,0 +1,43 @@
+# a horse and rider: hl/hs are the hind leg and shank, fl/fs the front, _f near and _b far
+stance torso:2 lance:-24 staff:0
+
+idle
+  arm_f:12 fore_f:-60 arm_b:-30 fore_b:-30
+  arm_f:12 fore_f:-60 arm_b:-30 fore_b:-30 neck:1 tail:3
+  arm_f:13 fore_f:-61 arm_b:-29 fore_b:-31 torso:0,0,1 neck:3 tail:7 cape:2 braid:-2
+  arm_f:13 fore_f:-61 arm_b:-29 fore_b:-31 torso:0,0,1 neck:4 tail:8 cape:3 braid:-2
+  arm_f:12 fore_f:-60 arm_b:-30 fore_b:-30 neck:2 tail:4 cape:1
+
+# canter
+walk
+  root:-3 air horse:0,0,-2 hl_f:-30 hs_f:14 hl_b:-14 hs_b:20 fl_f:30 fs_f:30 fl_b:-34 fs_b:20 neck:4 tail:22 cape:18 braid:16 torso:4 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+  horse:0,0,0 hl_f:-14 hs_f:0 hl_b:16 hs_b:6 fl_f:0 fs_f:50 fl_b:-34 fs_b:-4 neck:8 tail:26 cape:22 braid:20 torso:7,0,1 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+  root:2 hl_f:22 hs_f:2 hl_b:36 hs_b:14 fl_f:-40 fs_f:30 fl_b:-4 fs_b:0 neck:10 tail:28 cape:24 braid:22 torso:6 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+  root:2 air horse:0,0,-2 hl_f:36 hs_f:24 hl_b:14 hs_b:50 fl_f:-42 fs_f:0 fl_b:26 fs_b:10 neck:6 tail:24 cape:20 braid:18 torso:4 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+  air horse:0,0,-4 hl_f:6 hs_f:56 hl_b:-20 hs_b:44 fl_f:-8 fs_f:20 fl_b:30 fs_b:50 neck:2 tail:18 cape:16 braid:14 torso:3 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+  root:-3 air horse:0,0,-3 hl_f:-24 hs_f:36 hl_b:-26 hs_b:20 fl_f:26 fs_f:10 fl_b:6 fs_b:60 neck:2 tail:18 cape:14 braid:12 torso:3 arm_f:12 fore_f:-60 arm_b:-34 fore_b:-30
+
+attack hit=3
+  arm_f:30 fore_f:-84 lance:74 staff:40 arm_b:-34 fore_b:-30 neck:4
+  root:-9,-4,0 hl_f:10 hl_b:6 fl_f:-40 fs_f:80 fl_b:-60 fs_b:90 neck:6 torso:2 arm_f:56 fore_f:-96 lance:82 staff:0 arm_b:-40 fore_b:-20 tail:10
+  root:-15,-6,0 hl_f:16 hl_b:12 fl_f:-46 fs_f:80 fl_b:-70 fs_b:96 neck:8 torso:4 arm_f:60 fore_f:-98 lance:88 staff:0 arm_b:-46 fore_b:-16 tail:16 cape:8
+  root:0,14,0 hl_f:24 hs_f:2 hl_b:34 hs_b:6 fl_f:-26 fs_f:4 fl_b:-10 fs_b:0 neck:14 torso:16 head:-10 arm_f:-84 fore_f:-8 lance:98 staff:40 arm_b:-40 fore_b:-20 tail:30 cape:30 braid:26 trail +thrust
+  root:0,14,0 hl_f:24 hs_f:2 hl_b:34 hs_b:6 fl_f:-26 fs_f:4 fl_b:-10 fs_b:0 neck:12 torso:14 head:-8 arm_f:-78 fore_f:-8 lance:92 staff:36 arm_b:-40 fore_b:-20 tail:24 cape:20 braid:18
+  root:0,5,0 hl_f:8 hl_b:12 fl_f:-8 neck:4 torso:4 arm_f:-10 fore_f:-60 lance:50 staff:20 arm_b:-34 fore_b:-30 tail:10 cape:8 braid:6
+
+hurt
+  root:-5,-4,0 neck:-10 hl_f:4 fl_f:-14 fs_f:20 fl_b:-6 torso:-20 head:-12 arm_f:26 fore_f:-50 lance:20 arm_b:-60 fore_b:-10 braid:20 cape:-6
+  root:-4,-5,0 neck:-6 hl_f:4 fl_f:-10 fs_f:14 torso:-20 head:-6 arm_f:30 fore_f:-54 lance:20 arm_b:-56 fore_b:-14 braid:10
+  root:-1,-2,0 neck:0 torso:-7 arm_f:18 fore_f:-60 arm_b:-36 fore_b:-26
+
+dodge
+  root:-4,-6,0 neck:-6 hl_f:8 hs_f:8 hl_b:14 fl_f:-14 fs_f:24 torso:-6 arm_f:14 fore_f:-62 arm_b:-40 fore_b:-24 tail:12
+  root:-10,-16,-5 air neck:-4 hl_f:-6 hs_f:24 hl_b:-14 hs_b:30 fl_f:-40 fs_f:80 fl_b:-56 fs_b:90 torso:2 head:4 arm_f:16 fore_f:-64 arm_b:-44 fore_b:-20 tail:24 cape:10 braid:10
+  root:0,-8,0 neck:6 hl_f:-10 fl_f:10 torso:4 arm_f:14 fore_f:-62 arm_b:-34 fore_b:-30 tail:8
+
+# the horse goes to its knees and lies down; she slides off beside it
+death
+  root:-5,-3,0 neck:-10 fl_f:-14 fs_f:20 torso:-22 head:-14 arm_f:26 fore_f:-40 lance:30 arm_b:-60 fore_b:-10
+  fall root:6 fl_f:-50 fs_f:130 fl_b:-40 fs_b:120 hl_f:-20 hs_f:30 hl_b:-10 hs_b:20 neck:26 torso:16 head:16 arm_f:10 fore_f:-30 lance:30 arm_b:-20 fore_b:-20
+  fall fl_f:-76 fs_f:150 fl_b:-70 fs_b:140 hl_f:-70 hs_f:130 hl_b:-60 hs_b:120 neck:34 torso:34 head:16 arm_f:-10 fore_f:-20 lance:30 arm_b:-30 fore_b:-20 leg:-20
+  fall -hl_f -hs_f -hl_b -hs_b -fl_b -fs_b fl_f:-84 fs_f:10 neck:66 torso:60 head:14 arm_f:-30 fore_f:-10 lance:20,0,10 arm_b:-50 fore_b:-10 leg:-40 tail:-30

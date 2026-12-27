@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -20 290 170" data-feet="90,108" data-scale="2">
+  <!-- Rin the Swordmaster: red haori, dark hakama, a long black ponytail and somewhere to be. -->
+  <g id="cape" data-parent="head" data-pivot="84,47" data-shade="1"><path d="M85 44l1 5q-6 4-7 12l-4 9-1-5-3 2q2-6 4-11 3-9 10-12z" fill="#2b2536"/><path d="M83 48q-5 5-7 15" stroke="#50486a" fill="none"/></g>
+  <g id="arm_b" data-parent="torso" data-pivot="94,67"><path d="M92 65h4l2 11h-6z" fill="#8c2336"/></g>
+  <g id="fore_b" data-parent="arm_b" data-pivot="94,76" data-join="1"><path d="M91 74h7l1 7h-8z" fill="#8c2336"/><path d="M93 81h3v5h-3z" fill="#d29a78"/></g>
+  <g id="leg_b" data-size="1.16" data-parent="hips" data-pivot="93,84"><path d="M89 81h8l1 14h-8z" fill="#28304c"/></g>
+  <g id="shin_b" data-parent="leg_b" data-pivot="93,95" data-join="1"><path d="M90 93h8l2 10h-11z" fill="#28304c"/></g>
+  <g id="foot_b" data-parent="shin_b" data-pivot="93,105" data-level="1" data-foot="1" data-join="1"><path d="M91 102h4l4 3v3h-8z" fill="#cfc4b0"/></g>
+  <g id="leg_f" data-size="1.16" data-parent="hips" data-pivot="87,84"><path d="M82 81h10l1 14h-10z" fill="#3a4568"/><path d="M86 83l-1 12M89 83v12" stroke="#28304c" fill="none"/></g>
+  <g id="shin_f" data-parent="leg_f" data-pivot="87,95" data-join="1"><path d="M83 93h10l2 10h-13z" fill="#3a4568"/><path d="M86 94l-1 9M90 94l1 9" stroke="#28304c" fill="none"/></g>
+  <g id="foot_f" data-parent="shin_f" data-pivot="87,105" data-level="1" data-foot="1" data-join="1"><path d="M85 102h4l4 3v3h-8z" fill="#efe6d2"/></g>
+  <g id="scabbard" data-parent="hips" data-pivot="86,82"><path d="M88 80l-22 8 0 3 23-8z" fill="#4a1c2a"/><path d="M65 88l3-1 1 3-3 1z" fill="#d9a441"/></g>
+  <g id="hips" data-pivot="90,84"><path d="M84 79h12l2 6h-15z" fill="#3a4568"/><path d="M84 77h12v4h-12z" fill="#e8c45a"/><path d="M84 79h12" stroke="#b0862e"/></g>
+  <g id="torso" data-parent="hips" data-pivot="90,82" data-shade="2">
+    <path d="M84 65q6-3 12 0v6l-1 7h-10l-1-7z" fill="#c4344a"/><path d="M88 63h5l1 3-3 6-4-6z" fill="#e8b48e"/><path d="M87 63l5 10 4-9" stroke="#f3e8d6" stroke-width="1.500" fill="none"/><path d="M86 70l-1 8M94 72l-1 6" stroke="#8c2336"/>
+  </g>
+  <g id="head" data-size="0.84" data-parent="torso" data-pivot="91,63" data-shade="1">
+    <path d="M86 46h11l2 5-1 5-2 4-3 2h-4l-3-5z" fill="#eebd98"/><path d="M89 60h4v4h-4z" fill="#dba27c"/>
+    <path d="M93 50.5h5v6h-5z" fill="#fff"/><path d="M94.6 50.5h3.4v6h-3.4z" fill="#a03a5a"/><path d="M94.6 50.5h3.4v2.400h-3.4z" fill="#1c1722"/><path d="M94.6 51.7h1.300v1.300h-1.300z" fill="#fff"/><path d="M91.8 49.3h6.4v1.4h-6.4z" fill="#1c1722"/><path d="M94 58h3v1h-3z" fill="#c2485a"/><path d="M92 56h1v1h-1z" fill="#eaa088"/>
+    <path d="M83 52q-1-11 8-11t8 9l-2-2-3-2-1 3-2-2-2 6 0 7-2 3-3-4z" fill="#2b2536"/><path d="M84 47q3-4 9-3.500" stroke="#7d74a8" stroke-width="1.600" fill="none"/><path d="M82 43h4v5h-4z" fill="#c4344a"/><path d="M95 45l2 6M89 53l1 8" stroke="#2b2536" fill="none"/>
+  </g>
+  <g id="weapon" data-parent="fore_f" data-pivot="86,86" data-shade="0">
+    <path d="M76 85h13v2h-13z" fill="#3a2a4a"/><path d="M78 85h1v2h-1zM81 85h1v2h-1zM84 85h1v2h-1z" fill="#d8ccb4"/><path d="M89 83h2v6h-2z" fill="#d9a441"/>
+    <path d="M91 85h22q9 0 14-3-3 5-12 5h-24z" fill="#cdd8e6"/><path d="M91 85h22q9 0 14-3-6 2-14 2h-22z" fill="#fff"/>
+  </g>
+  <g id="arm_f" data-parent="torso" data-pivot="86,67"><path d="M83 65q3-2 6 0l1 11h-7z" fill="#d9485c"/></g>
+  <g id="fore_f" data-parent="arm_f" data-pivot="86,76" data-join="1"><path d="M82 74h8l2 8h-10z" fill="#d9485c"/><path d="M82 81h10v1h-10z" fill="#f3e8d6"/><path d="M84 82h4v6h-4z" fill="#eebd98"/></g>
+  <g id="slash" data-pivot="90,84" data-hidden="1" data-fx="1"><path d="M78 88Q112 58 152 66Q118 70 78 88z" fill="#ff6a8a" fill-opacity=".5"/><path d="M90 81Q120 62 156 68Q124 70 90 81z" fill="#fff"/><path d="M100 90Q134 88 148 74Q128 80 100 90z" fill="#ffc4d0" fill-opacity=".8"/></g>
+</svg>

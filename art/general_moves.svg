@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -20 180 170" data-feet="51,118" data-scale="1" data-raw="1" data-patch="general">
+  <!-- The general on the march: legs, cape and helm swing from the hips of the shield-up frame. -->
+  <defs>
+    <clipPath id="c0"><path d="M14 72L42 83 40 100 36 104 26 114H12z"/></clipPath>
+    <clipPath id="c1"><path d="M68 74H85V117H64L66 96z"/></clipPath>
+    <clipPath id="c2"><path d="M43 82L58 77 57 94 49 118H34L40 101z"/></clipPath>
+    <clipPath id="c3"><path d="M15 36L36 41 44 42 50 33 60 29H97V81H70L69 93H56V80L44 84 34 86 14 78z"/></clipPath>
+    <clipPath id="c4"><path d="M16 13H48L51 33 44 42 36 41 16 38z"/></clipPath>
+  </defs>
+  <g id="cape" data-parent="body" data-pivot="40,60"><path d="M40 80h32l-4 21h-26z" fill="#3a0a1c"/><image href="cell:general/hurt/0" clip-path="url(#c0)"/></g>
+  <g id="leg_b" data-parent="body" data-pivot="74,78"><image href="cell:general/hurt/0" clip-path="url(#c1)"/></g>
+  <g id="leg_f" data-parent="body" data-pivot="51,82"><image href="cell:general/hurt/0" clip-path="url(#c2)"/></g>
+  <g id="body" data-pivot="58,80"><image href="cell:general/hurt/0" clip-path="url(#c3)"/></g>
+  <g id="head" data-parent="body" data-pivot="44,40"><image href="cell:general/hurt/0" clip-path="url(#c4)"/></g>
+</svg>

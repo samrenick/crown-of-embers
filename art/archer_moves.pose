@@ -1,0 +1,11 @@
+dodge
+  fall root:0,-6,0 body:-8 head:4 leg_f:-10 leg_b:24
+  air root:0,-20,-12 body:-14 head:8 leg_f:-26 leg_b:36
+  fall root:0,-14,0 body:8 head:-6 leg_f:-20 leg_b:18
+
+death
+  fall root:0,-2,0 body:-10 head:-12 leg_f:4 leg_b:14
+  fall root:0,-6,0 body:-18 head:-10 leg_f:-14 leg_b:30
+  fall root:-36,-6,0 body:-10 head:-4 leg_f:-16 leg_b:20
+  fall root:-68,0,0 body:-8 head:4 leg_f:-10 leg_b:8
+  fall root:-90,8,0 head:6 leg_f:-6 leg_b:-8

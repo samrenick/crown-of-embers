@@ -1,0 +1,6 @@
+death
+  fall body:-12 head:-12 leg_f:8 leg_b:14 sword:-20
+  fall root:0,-6,0 body:-20 head:-14 leg_f:-10 leg_b:34 sword:10
+  fall root:-34,-8,0 body:-14 head:-6 leg_f:-16 leg_b:20 sword:40
+  fall root:-66,-2,0 body:-10 head:6 leg_f:-14 leg_b:6 sword:60,-14,10
+  fall root:-90,6,0 body:0 head:8 leg_f:20 leg_b:-24 sword:48,-34,14

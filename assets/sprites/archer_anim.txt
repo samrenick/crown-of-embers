@@ -1,8 +1,9 @@
+# dodge, death: built by tools/pelican.py from art/archer_moves.svg
 # cell width, height, anchor x, feet y (px within a cell)
-cell 110 134 47 132
+cell 172 134 109 132
 idle 4
 walk 4
 attack 4 2
-# the dodge frames run forward, but a dodge steps back; fall back to idle
--dodge 3
+dodge 3
 hurt 1
+death 5

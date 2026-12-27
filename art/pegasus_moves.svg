@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 260 220" data-feet="63,129" data-scale="1" data-raw="1" data-patch="pegasus">
+  <!-- The pegasus knight, with the wings kept in every frame. -->
+  <defs>
+    <clipPath id="c0"><path d="M77 36L80 9H94L98 40 88 43 80 52z"/></clipPath>
+    <clipPath id="c1"><path d="M0 0H77V36L80 52 88 43 98 40 94 9H146V131H0V72H38L52 74 60 70 52 48 47 35 28 14H0z"/></clipPath>
+    <clipPath id="c2"><path d="M14 12H28L47 35 52 48 61 71 52 74 38 69 24 53 15 30z"/></clipPath>
+    <clipPath id="c3"><path d="M57 27H76L75 44 71 49H64L59 42z"/></clipPath>
+  </defs>
+  <g id="wing_b" data-parent="horse" data-pivot="82,52"><image href="cell:pegasus/idle/0" clip-path="url(#c0)"/></g>
+  <g id="horse" data-pivot="63,129"><path d="M50 44h16v30h-16z" fill="#9fb0bd"/><image href="cell:pegasus/idle/0" clip-path="url(#c1)"/></g>
+  <g id="wing_f" data-parent="horse" data-pivot="57,68"><image href="cell:pegasus/idle/0" clip-path="url(#c2)"/></g>
+  <g id="head" data-parent="horse" data-pivot="67,48"><image href="cell:pegasus/idle/0" clip-path="url(#c3)"/></g>
+</svg>

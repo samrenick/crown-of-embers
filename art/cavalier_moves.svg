@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 220 190" data-feet="50,114" data-scale="1" data-raw="1" data-patch="cavalier">
+  <!-- The cavalier rocked back in the saddle. -->
+  <defs>
+    <clipPath id="c0"><path d="M0 0H44V30L48 36H58L62 34V0H114V115H0z"/></clipPath>
+    <clipPath id="c1"><path d="M44 0H62V34L58 36H48L44 30z"/></clipPath>
+  </defs>
+  <g id="horse" data-pivot="50,114"><path d="M50 33h8v3h-8z" fill="#2a3440"/><image href="cell:cavalier/idle/0" clip-path="url(#c0)"/></g>
+  <g id="head" data-parent="horse" data-pivot="53,36"><image href="cell:cavalier/idle/0" clip-path="url(#c1)"/></g>
+</svg>

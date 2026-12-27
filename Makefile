@@ -39,11 +39,15 @@ install: app
 build/qoaconv: tools/qoaconv.cpp | build
 	$(CXX) $(CXXFLAGS) $< $(LDFLAGS) -o $@
 
+# Redraw the sprites that come from art/*.svg (needs librsvg).
+sprites:
+	python3 tools/pelican.py build --all
+
 audio: build/qoaconv
 	python3 tools/compose.py "$(SOUNDFONT)"
 
 clean:
 	rm -rf build
 
-.PHONY: run clean app install audio
+.PHONY: run clean app install audio sprites
 -include $(OBJ:.o=.d)

@@ -1,0 +1,7 @@
+stance body:7 head:4
+# armour that heavy only plods
+walk
+  fall leg_f:-20 leg_b:14 cape:4
+  fall leg_f:-8 leg_b:2 body:2 cape:8
+  fall leg_f:12 leg_b:-18 cape:6
+  fall leg_f:2 leg_b:-8 body:2 cape:2

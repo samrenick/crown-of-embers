@@ -1,0 +1,34 @@
+use humanoid
+# spear held upright at rest: the weapon's own turn makes up the difference
+stance torso:3 weapon:-14
+
+walk
+  leg_f:-46 shin_f:-2 leg_b:46 shin_b:6 arm_f:30 fore_f:-70 weapon:8 arm_b:-34 fore_b:-50 torso:5 cape:8
+  leg_f:-40 shin_f:14 leg_b:44 shin_b:34 arm_f:26 fore_f:-70 weapon:10 arm_b:-30 fore_b:-50 torso:7,0,1 cape:12
+  leg_f:-20 shin_f:0 leg_b:16 shin_b:50 arm_f:20 fore_f:-70 weapon:16 arm_b:-24 fore_b:-50 torso:6 cape:14
+  leg_f:0 shin_f:-6 leg_b:-14 shin_b:34 arm_f:14 fore_f:-70 weapon:22 arm_b:-20 fore_b:-50 torso:5,0,-1 cape:10
+  leg_f:12 shin_f:-2 leg_b:-10 shin_b:-8 arm_f:10 fore_f:-70 weapon:26 arm_b:-16 fore_b:-54 torso:5 cape:8
+  leg_f:10 shin_f:28 leg_b:-6 shin_b:10 arm_f:14 fore_f:-70 weapon:22 arm_b:-20 fore_b:-54 torso:7,0,1 cape:12
+  leg_f:-18 shin_f:44 leg_b:16 shin_b:-8 arm_f:20 fore_f:-70 weapon:16 arm_b:-24 fore_b:-52 torso:6 cape:14
+  leg_f:-46 shin_f:26 leg_b:34 shin_b:-10 arm_f:26 fore_f:-70 weapon:10 arm_b:-30 fore_b:-50 torso:5,0,-1 cape:10
+
+# level the spear, draw it back, drive it home
+attack hit=3
+  torso:0 arm_f:34 fore_f:-84 weapon:58 arm_b:-34 fore_b:-46 leg_f:4 shin_f:8
+  root:0,-4,0 torso:-8 head:4 arm_f:62 fore_f:-96 weapon:56 arm_b:-46 fore_b:-34 leg_f:8 shin_f:12 leg_b:-8 cape:-6
+  root:0,-6,0 torso:-10 head:5 arm_f:70 fore_f:-100 weapon:54 arm_b:-48 fore_b:-30 leg_f:8 shin_f:16 leg_b:-14 shin_b:8 cape:-10
+  root:0,12,0 torso:18 head:-12 arm_f:-82 fore_f:-14 weapon:90 arm_b:24 fore_b:-50 leg_f:32 shin_f:-4 leg_b:-38 shin_b:30 cape:30 trail +thrust
+  root:0,12,0 torso:20 head:-12 arm_f:-78 fore_f:-14 weapon:87 arm_b:26 fore_b:-50 leg_f:32 shin_f:-4 leg_b:-38 shin_b:30 cape:22
+  root:0,4,0 torso:6 head:-4 arm_f:0 fore_f:-70 weapon:48 arm_b:-10 fore_b:-46 leg_f:12 shin_f:4 leg_b:-14 shin_b:12 cape:6
+
+hurt
+  root:0,-3,0 torso:-20 head:-14 arm_f:34 fore_f:-60 weapon:28 arm_b:-50 fore_b:-20 leg_f:-6 shin_f:12 leg_b:-10 cape:-14
+  root:0,-5,0 torso:-24 head:-8 arm_f:36 fore_f:-60 weapon:34 arm_b:-44 fore_b:-30 leg_f:-8 shin_f:18 leg_b:-14 shin_b:4 cape:-6
+  root:0,-2,0 torso:-8 arm_f:28 fore_f:-66 weapon:-2 arm_b:-28 fore_b:-46 cape:4
+
+death
+  root:0,-3,0 torso:-22 head:-16 arm_f:34 fore_f:-30 weapon:10 arm_b:-60 fore_b:-10 leg_f:-6 shin_f:14 cape:-10
+  root:0,-2,0 torso:14 head:22 arm_f:8 fore_f:-20 weapon:5 arm_b:-10 fore_b:-16 leg_f:-36 shin_f:80 leg_b:-10 shin_b:80 cape:4
+  root:-34,-4,0 fall torso:-6 head:-4 arm_f:20 fore_f:-20 weapon:48 arm_b:-30 fore_b:-10 leg_f:-46 shin_f:70 leg_b:-30 shin_b:70
+  root:-66,0,0 fall torso:-8 head:-8 arm_f:30 fore_f:-14 weapon:72 arm_b:-10 fore_b:-20 leg_f:-36 shin_f:40 leg_b:-20 shin_b:40
+  root:-90,6,0 fall torso:-5 head:-4 arm_f:20 fore_f:-10 weapon:97 arm_b:14 fore_b:-10 leg_f:-16 shin_f:0 leg_b:16 shin_b:-6

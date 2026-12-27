@@ -1,3 +1,4 @@
+# walk: built by tools/pelican.py from art/general_moves.svg
 # cell width, height, anchor x, feet y (px within a cell)
 cell 103 120 51 118
 idle 1
@@ -5,3 +6,4 @@ attack 2 1
 dodge 1
 hurt 1
 death 1
+walk 4

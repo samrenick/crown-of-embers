@@ -100,6 +100,7 @@ private:
     bool inArmy(const std::string& name) const;
     // Drops lines whose speaker is a companion who was never recruited.
     std::vector<Line> withCast(std::vector<Line> lines) const;
+    const std::string& lookOf(const Unit& u) const;
     std::string classOf(const std::string& name) const;  // for portraits; "" if there's no such character
     void placeEnemy(Unit u);  // enters at its tile, or the nearest open one it can stand on
     void saveSettings() const;

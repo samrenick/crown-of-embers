@@ -1,0 +1,11 @@
+hurt
+  root:0,-5,0 body:-14 head:-12 leg_f:4 leg_b:10 spear:-10
+  root:0,-7,0 body:-17 head:-6 leg_f:4 leg_b:12 spear:-4
+  root:0,-3,0 body:-6 leg_b:4 spear:-14
+
+death
+  fall root:0,-4,0 body:-16 head:-12 leg_f:4 leg_b:10 spear:-6
+  fall root:-14,-8,0 body:-14 head:-10 leg_f:-14 leg_b:20 spear:20
+  fall root:-44,-8,0 body:-10 head:-4 leg_f:-14 leg_b:14 spear:40,4,6
+  fall root:-72,0,0 body:-6 head:4 leg_f:-6 leg_b:4 spear:70,-3,8
+  fall root:-90,8,0 head:6 leg_f:4 leg_b:-10 spear:90,-9,10

@@ -1,0 +1,41 @@
+stance torso:0 weapon:-14
+
+idle
+  arm_f:-14 fore_f:-36 arm_b:-16 fore_b:-60 halo:0
+  arm_f:-14 fore_f:-36 arm_b:-17 fore_b:-61 crownfire:6 cape:3 palm:0,0,-1 halo:18
+  arm_f:-14 fore_f:-36 arm_b:-19 fore_b:-63 torso:0,0,1 crownfire:-5 cape:6 palm:0,0,-1 halo:36
+  arm_f:-14 fore_f:-36 arm_b:-19 fore_b:-63 torso:0,0,1 head:-1 crownfire:4 cape:8 halo:54
+  arm_f:-14 fore_f:-36 arm_b:-17 fore_b:-61 crownfire:-6 cape:4 palm:0,0,-1 halo:72
+
+# she doesn't walk so much as arrive
+walk
+  torso:4 gown:3 arm_f:-14 fore_f:-36 arm_b:-20 fore_b:-50 cape:13 crownfire:-14 halo:0
+  torso:5 gown:5 arm_f:-14 fore_f:-36 arm_b:-18 fore_b:-50 cape:20 crownfire:-20 halo:18
+  torso:5,0,1 gown:4 arm_f:-14 fore_f:-36 arm_b:-16 fore_b:-52 cape:23 crownfire:-12 halo:36
+  torso:4 gown:2 arm_f:-14 fore_f:-36 arm_b:-18 fore_b:-52 cape:17 crownfire:-20 halo:54
+
+attack hit=3
+  torso:-4 arm_f:-8 fore_f:-36 arm_b:-30 fore_b:-70 cape:-3 halo:0
+  torso:-10 head:5 arm_f:-110 fore_f:-50 weapon:14 arm_b:-80 fore_b:-70 cape:-10 crownfire:10 halo:18
+  torso:-13 head:7 arm_f:-130 fore_f:-46 weapon:20 arm_b:-100 fore_b:-60 cape:-16 crownfire:16 halo:36
+  root:0,5,0 torso:12 head:-8 gown:4 arm_f:-86 fore_f:-14 weapon:74 arm_b:20 fore_b:-40 cape:34 crownfire:-24 +burst halo:54
+  root:0,5,0 torso:10 head:-6 gown:4 arm_f:-80 fore_f:-14 weapon:68 arm_b:16 fore_b:-44 cape:23 crownfire:-14 halo:72
+  root:0,2,0 torso:4 arm_f:-20 fore_f:-40 weapon:14 arm_b:-6 fore_b:-54 cape:10 halo:90
+
+hurt
+  root:0,-3,0 torso:-18 head:-12 gown:-3 arm_f:30 fore_f:-40 weapon:-6 arm_b:-50 fore_b:-20 cape:-13 crownfire:20 halo:0
+  root:0,-4,0 torso:-20 head:-6 gown:-3 arm_f:34 fore_f:-46 weapon:-6 arm_b:-44 fore_b:-30 cape:-5 crownfire:14 halo:18
+  torso:-7 arm_f:20 fore_f:-56 arm_b:-24 fore_b:-50 cape:3 halo:36
+
+dodge
+  root:0,-7,0 torso:-10 gown:8 head:6 arm_f:-10 fore_f:-34 arm_b:-30 fore_b:-60 cape:21 halo:0
+  root:0,-13,-4 air torso:-14 gown:12 head:8 arm_f:-6 fore_f:-30 arm_b:-34 fore_b:-66 cape:36 crownfire:24 halo:18
+  root:0,-7,0 torso:4 gown:6 head:-4 arm_f:-14 fore_f:-36 arm_b:-20 fore_b:-60 cape:8 halo:36
+
+# the fire goes out, and she sits down at last
+death
+  root:0,-3,0 torso:-18 head:-12 arm_f:30 fore_f:-30 arm_b:-50 fore_b:-10 cape:-10 crownfire:16 halo:0
+  hips:0,0,8 torso:10 head:16 arm_f:10 fore_f:-20 weapon:-6 arm_b:-10 fore_b:-20 gown:0,0,-8 -palm crownfire:-10 halo:18
+  hips:0,0,16 gown:0,0,-16 torso:24 head:24 arm_f:-4 fore_f:-20 weapon:18 arm_b:-14 fore_b:-20 cape:-13 -palm -crownfire -halo
+  fall hips:0,0,20 gown:0,0,-20 torso:58 head:18 arm_f:-60 fore_f:-10 weapon:34 arm_b:-70 fore_b:-10 cape:-39 -palm -crownfire -halo
+  fall hips:0,0,22 gown:0,0,-22 torso:78 head:6 arm_f:-120 fore_f:-4 weapon:54 arm_b:-110 fore_b:-10 cape:-57 -palm -crownfire -halo

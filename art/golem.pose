@@ -1,0 +1,42 @@
+stance torso:4
+
+idle
+  arm_f:6 fore_f:-14 arm_b:-6 fore_b:-14
+  arm_f:7 fore_f:-15 arm_b:-6 fore_b:-15 torso:0,0,1
+  arm_f:8 fore_f:-17 arm_b:-5 fore_b:-17 torso:1,0,2 head:1,0,1
+  arm_f:7 fore_f:-16 arm_b:-5 fore_b:-16 torso:1,0,1 head:1,0,1
+
+walk
+  leg_f:-26 leg_b:24 arm_f:22 fore_f:-18 arm_b:-24 fore_b:-20 torso:4
+  leg_f:-16 leg_b:16 shin_b:6,0,-3 arm_f:16 fore_f:-18 arm_b:-16 fore_b:-20 torso:7,0,2 head:-3
+  leg_f:0 leg_b:-4 shin_b:0,2,-5 arm_f:4 fore_f:-18 arm_b:-6 fore_b:-20 torso:3 head:-1
+  leg_f:22 leg_b:-26 arm_f:-16 fore_f:-20 arm_b:14 fore_b:-20 torso:4
+  leg_f:16 shin_f:6,0,-3 leg_b:-16 arm_f:-10 fore_f:-20 arm_b:8 fore_b:-20 torso:7,0,2 head:-3
+  leg_f:-4 shin_f:0,2,-5 leg_b:0 arm_f:4 fore_f:-18 arm_b:-6 fore_b:-20 torso:3 head:-1
+
+# both fists up, then into the ground
+attack hit=3
+  torso:8,0,2 head:4 arm_f:20 fore_f:-30 arm_b:0 fore_b:-30
+  root:0,-3,0 torso:-14 head:6 arm_f:-120 fore_f:-34 arm_b:-130 fore_b:-30 leg_f:6 leg_b:-10
+  root:0,-4,0 torso:-20 head:8 arm_f:-146 fore_f:-30 arm_b:-150 fore_b:-24 leg_f:8 leg_b:-14
+  root:0,8,0 torso:30,0,4 head:-20 arm_f:-66 fore_f:-4 arm_b:-74 fore_b:-4 leg_f:28 leg_b:-24 +slash
+  root:0,8,0 torso:33,0,5 head:-18 arm_f:-62 fore_f:-4 arm_b:-70 fore_b:-4 leg_f:28 leg_b:-24
+  root:0,3,0 torso:14 head:-6 arm_f:-16 fore_f:-20 arm_b:-24 fore_b:-20 leg_f:12 leg_b:-12
+
+hurt
+  root:0,-3,0 torso:-14 head:-12 arm_f:26 fore_f:-20 arm_b:-34 fore_b:-10 leg_f:-6
+  root:0,-4,0 torso:-16 head:-6 arm_f:30 fore_f:-26 arm_b:-28 fore_b:-16 leg_f:-6
+  torso:-5 arm_f:14 fore_f:-18 arm_b:-14 fore_b:-16
+
+# too heavy to jump: it leans out of the way behind its arms
+dodge
+  root:0,-5,0 torso:-10 arm_f:-30 fore_f:-50 arm_b:-36 fore_b:-50 leg_f:10 leg_b:-14
+  root:0,-10,0 torso:-16 head:4 arm_f:-44 fore_f:-66 arm_b:-50 fore_b:-60 leg_f:14 leg_b:-22
+  root:0,-5,0 torso:-4 arm_f:-14 fore_f:-34 arm_b:-20 fore_b:-34 leg_f:8 leg_b:-12
+
+# the fire goes out and it comes apart
+death
+  torso:-14 head:-14 arm_f:26 fore_f:-16 arm_b:-34 fore_b:-10
+  torso:16,0,4 head:18 arm_f:-6 fore_f:-6 arm_b:-14 fore_b:-4 leg_f:-30,0,4 leg_b:-24,0,4
+  fall torso:26,0,12 head:30,6,4 arm_f:0,-6,8 fore_f:10,-4,2 arm_b:-20,8,6 fore_b:-16,4,2 leg_f:-60,-4,8 shin_f:0,-8,4 leg_b:-50,6,4 shin_b:0,8,-6
+  fall torso:14,0,34 head:58,14,13 arm_f:50,-14,22 fore_f:50,-6,4 arm_b:-60,18,11 fore_b:-40,4,-7 leg_f:-80,-14,14 shin_f:0,-12,14 leg_b:-80,14,14 shin_b:0,10,12 -eyes

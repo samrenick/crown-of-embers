@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -30 330 200" data-feet="96,120" data-scale="2" data-size="0.8" data-battle="1.45" data-drop="staff glow">
+  <!-- Mira the Cavalier. Lyra and Ysolde are this puppet in other colours. -->
+  <g id="tail" data-parent="horse" data-pivot="73,86" data-shade="2"><path d="M75 83q-10-1-12 10-1 9-5 13 8-1 11-8 1 4 0 6 6-6 6-17z" fill="#3d2418"/><path d="M71 86q-5 5-6 15" stroke="#5e3a26" fill="none"/></g>
+  <g id="hl_b" data-parent="horse" data-pivot="82,97"><path d="M78 92h9l-1 11h-6z" fill="#6b3f28"/></g>
+  <g id="hs_b" data-parent="hl_b" data-pivot="83,103" data-join="1"><path d="M81 102h4v13h-4z" fill="#6b3f28"/><path d="M80 115h6l1 5h-7z" fill="#2c2028"/></g>
+  <g id="fl_b" data-parent="horse" data-pivot="112,97"><path d="M108 92h8l-1 11h-5z" fill="#6b3f28"/></g>
+  <g id="fs_b" data-parent="fl_b" data-pivot="112,103" data-join="1"><path d="M110 102h4v13h-4z" fill="#6b3f28"/><path d="M109 115h6l1 5h-7z" fill="#2c2028"/></g>
+  <g id="neck" data-parent="horse" data-pivot="112,90" data-shade="2">
+    <path d="M104 84l10-14 5-7 9 1 9 9-1 4-6 1-7-4-4 9-3 14z" fill="#8f5636"/><path d="M118 63l1-5 3 5z" fill="#8f5636"/>
+    <path d="M104 83q5-13 14-20l3 0-6 9-5 14z" fill="#3d2418"/><path d="M125 67h2v2h-2z" fill="#1c1320"/><path d="M134 73h1v1h-1z" fill="#1c1320"/>
+    <path d="M127 64l-1 10M126 72l10 0" stroke="#e8c45a" fill="none"/><path d="M121 62l6 1 1 4-4 0z" fill="#c9d3e0"/>
+  </g>
+  <g id="hl_f" data-parent="horse" data-pivot="78,97"><path d="M72 88h11l-1 15h-6z" fill="#8f5636"/></g>
+  <g id="hs_f" data-parent="hl_f" data-pivot="79,103" data-join="1"><path d="M77 102h4v13h-4z" fill="#8f5636"/><path d="M76 115h6l1 5h-7z" fill="#2c2028"/></g>
+  <g id="fl_f" data-parent="horse" data-pivot="108,97"><path d="M103 90h9l-1 13h-5z" fill="#8f5636"/></g>
+  <g id="fs_f" data-parent="fl_f" data-pivot="108,103" data-join="1"><path d="M106 102h4v13h-4z" fill="#8f5636"/><path d="M105 115h6l1 5h-7z" fill="#2c2028"/></g>
+  <g id="cape" data-parent="torso" data-pivot="90,58" data-shade="2"><path d="M89 55h7l-3 12-1 14-4-2-4 4-4-3-5 1q8-10 14-26z" fill="#2c4a86"/><path d="M90 60q-3 10-9 19" stroke="#1d3260" fill="none"/></g>
+  <g id="horse" data-pivot="96,96" data-shade="3">
+    <path d="M71 88q1-6 8-6h28q8-1 10 6 1 8-6 10-14 4-30 1-10-2-10-11z" fill="#8f5636"/>
+    <path d="M75 82h38l2 6-1 13-4 2-3-3-4 4-4-3-5 4-5-4-4 3-4-4-6 2-2-10z" fill="#3d6fb8"/><path d="M75 98l2 1 4-1 4 3 4-3 5 4 5-4 4 3 4-4 3 3 4-2" stroke="#e8c45a" stroke-width="1.500" fill="none"/><path d="M80 88l3 3-3 3-3-3zM110 87l3 3-3 3-3-3z" fill="#e8c45a"/>
+  </g>
+  <g id="saddle" data-parent="horse" data-pivot="95,82"><path d="M84 79q10 4 21-1l1 5h-22z" fill="#5a2f22"/></g>
+  <g id="arm_b" data-parent="torso" data-pivot="99,60"><path d="M97 58h4l1 9h-4z" fill="#8492a6"/></g>
+  <g id="fore_b" data-parent="arm_b" data-pivot="99,67" data-join="1"><path d="M97 66h4v9h-4z" fill="#8492a6"/><path d="M97 74h4v3h-4z" fill="#5a2f22"/></g>
+  <g id="skirt" data-parent="horse" data-pivot="95,78" data-shade="2"><path d="M90 74h10l8 9-3 5-9-2-9 2-3-6z" fill="#3d6fb8"/><path d="M85 87l10-2 10 2" stroke="#e8c45a" fill="none"/></g>
+  <g id="leg" data-parent="horse" data-pivot="97,82"><path d="M94 82l8 0 2 7-3 9h-5l1-9z" fill="#c9d3e0"/><path d="M95 97h6l4 3v2h-10z" fill="#5a2f22"/><path d="M97 87h7" stroke="#8492a6"/></g>
+  <g id="torso" data-parent="horse" data-pivot="95,78" data-shade="2">
+    <path d="M89 57q6-3 12 0v6l-2 6 2 7h-12l2-7-2-6z" fill="#c9d3e0"/><path d="M89 63q6 4 12 0" stroke="#8492a6" fill="none"/><path d="M92 69h6l1 7h-8z" fill="#3d6fb8"/><path d="M90 74h11v2h-11z" fill="#5a2f22"/><path d="M92 55h6v3h-6z" fill="#e8c45a"/>
+  </g>
+  <g id="braid" data-parent="head" data-pivot="89,47" data-shade="1"><path d="M88 44h4l0 9 -2 5 1 5-2 6-3-1 0-6-1-4 1-7z" fill="#a8452a"/><path d="M87 51l3 2M87 56l3 1M87 61l3 1" stroke="#742a1c" fill="none"/><path d="M86 65h4v2h-4z" fill="#3d6fb8"/></g>
+  <g id="head" data-size="0.84" data-parent="torso" data-pivot="95,55" data-shade="1">
+    <path d="M90 38h11l2 5-1 5-2 4-3 2h-4l-3-5z" fill="#f0c4a2"/><path d="M93 52h4v4h-4z" fill="#dca684"/>
+    <path d="M97 42.5h5v6h-5z" fill="#fff"/><path d="M98.6 42.5h3.4v6h-3.4z" fill="#2f6a4a"/><path d="M98.6 42.5h3.4v2.400h-3.4z" fill="#3a1c18"/><path d="M98.6 43.7h1.300v1.300h-1.300z" fill="#fff"/><path d="M95.8 41.3h6.4v1.4h-6.4z" fill="#3a1c18"/><path d="M98 50h3v1h-3z" fill="#c2485a"/><path d="M96 48h1v1h-1z" fill="#eea48e"/>
+    <path d="M87 45q-1-12 8-12t9 9l-3-2-3-1-3 1-1 5-1 7-3 3-2-5z" fill="#a8452a"/><path d="M89 38q4-3 10-2M90 42l-1 7" stroke="#d06a42" stroke-width="1.600" fill="none"/><path d="M88 40q7-3 15 0" stroke="#e8c45a" stroke-width="1.200" fill="none"/>
+  </g>
+  <g id="lance" data-parent="fore_f" data-pivot="91,77" data-shade="1">
+    <path d="M62 76h64v2h-64z" fill="#7a5230"/><path d="M96 74l6 1v4l-6 1z" fill="#c9d3e0"/><path d="M125 75h2l12 2-12 2h-2z" fill="#eef4fb"/><path d="M118 78h6l-2 4 2 4-8-1z" fill="#3d6fb8"/>
+  </g>
+  <g id="staff" data-parent="fore_f" data-pivot="91,77" data-shade="1"><path d="M70 76h38v2h-38z" fill="#8a6238"/><path d="M107 73l4-1 5 5-5 5-4-1 2-4z" fill="#e8c45a"/></g>
+  <g id="glow" data-parent="staff" data-pivot="112,77" data-fx="1"><path d="M112 73l4 4-4 4-3-4z" fill="#8ff0d8"/><path d="M112 75l2 2-2 2-1-2z" fill="#fff"/></g>
+  <g id="arm_f" data-parent="torso" data-pivot="91,60"><path d="M89 58h4l1 9h-5z" fill="#c9d3e0"/></g>
+  <g id="fore_f" data-parent="arm_f" data-pivot="91,67" data-join="1"><path d="M89 66h5l-1 8h-4z" fill="#c9d3e0"/><path d="M89 74h4v5h-4z" fill="#5a2f22"/></g>
+  <g id="pad" data-parent="arm_f" data-pivot="91,60" data-shade="1"><path d="M86 62q0-6 5-6t5 6l-1 2h-8z" fill="#dfe7f1"/><path d="M87 62h8" stroke="#e8c45a"/></g>
+  <g id="thrust" data-pivot="96,100" data-hidden="1" data-fx="1"><path d="M112 66l52 8-52 0z" fill="#cfe8ff" fill-opacity=".6"/><path d="M120 80l50-4-46 7z" fill="#fff" fill-opacity=".8"/></g>
+</svg>

@@ -1,3 +1,4 @@
+# hurt: built by tools/pelican.py from art/cavalier_moves.svg
 # cell width, height, anchor x, feet y (px within a cell)
 cell 114 115 50 114
 # mounted: taller than infantry in battle scenes
@@ -7,3 +8,4 @@ walk 3
 attack 3 1
 dodge 2
 death 3
+hurt 3

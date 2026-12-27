@@ -1,0 +1,8 @@
+# built by tools/pelican.py from art/golem.svg
+cell 262 176 132 172
+idle 4
+walk 6
+attack 6 3
+hurt 3
+dodge 3
+death 4

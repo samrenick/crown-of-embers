@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -30 240 190" data-feet="60,122" data-scale="1" data-raw="1" data-patch="mage">
+  <!-- The mage stepping back out of reach. -->
+  <defs>
+    <clipPath id="c0"><path d="M0 0H54V44L64 51H74L82 48V0H132V124H0z"/></clipPath>
+    <clipPath id="c1"><path d="M54 22H83V48L74 51H64L54 44z"/></clipPath>
+  </defs>
+  <g id="body" data-pivot="66,118"><path d="M60 44h20v10h-20z" fill="#24142e"/><image href="cell:mage/idle/0" clip-path="url(#c0)"/></g>
+  <g id="head" data-parent="body" data-pivot="69,49"><image href="cell:mage/idle/0" clip-path="url(#c1)"/></g>
+</svg>

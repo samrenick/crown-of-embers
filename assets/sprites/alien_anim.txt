@@ -1,0 +1,8 @@
+# built by tools/pelican.py from art/alien.svg
+cell 264 176 126 172
+idle 6
+walk 8
+attack 6 3
+hurt 3
+dodge 3
+death 5

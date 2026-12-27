@@ -43,6 +43,7 @@ const Weapon kMend       {"Mend",         WT::Staff, 8,  0,  0,  2,  1, 1};
 // The things under the mountain.
 const Weapon kGraveBlade {"Grave Blade",  WT::Sword, 8,  85, 0,  6,  1, 1};
 const Weapon kFangs      {"Fangs",        WT::Axe,   7,  85, 10, 2,  1, 1};
+const Weapon kTalons     {"Talons",       WT::Sword, 8,  90, 10, 4,  1, 1};
 const Weapon kSlam       {"Slam",         WT::Axe,   10, 75, 0,  8,  1, 1};
 const Weapon kShiv       {"Shiv",         WT::Sword, 7,  90, 15, 3,  1, 1};
 const Weapon kSling      {"Sling",        WT::Bow,   6,  80, 0,  3,  2, 2, bit(MT::Flier)};
@@ -767,6 +768,8 @@ Unit monster(const char* cls, int up, int x, int y, AIMode ai = AIMode::Charge) 
     else if (c == "Goblin") u = make("Goblin", cls, E, MT::Infantry, 13, 6, {27, 12, 0, 12, 13, 4, 6, 3}, none, kShiv, x, y, ai);
     else if (c == "Slinger") u = make("Slinger", cls, E, MT::Infantry, 13, 5, {25, 12, 0, 13, 11, 4, 5, 3}, none, kSling, x, y, ai);
     else if (c == "Sporeling" || c == "Dustcap") u = make(cls, cls, E, MT::Infantry, 14, 4, {36, 13, 0, 8, 5, 0, 11, 3}, none, kSlam, x, y, ai);
+    else if (c == "Stalker") u = make("Stalker", cls, E, MT::Infantry, 14, 7, {27, 12, 0, 14, 15, 0, 6, 5}, none, kTalons, x, y, ai);
+    else if (c == "Cinder Golem") u = make("Cinder Golem", cls, E, MT::Armored, 14, 4, {38, 14, 0, 9, 4, 0, 12, 4}, none, kSlam, x, y, ai);
     else u = make(c == "Sand Worm" ? "Sand Worm" : "Cinder Worm", cls, E, MT::Infantry, 14, 4, {32, 0, 13, 11, 8, 0, 8, 8}, none, kCinder, x, y, ai);
     u.level += up;
     u.stats.hp += up * 2;
@@ -976,8 +979,8 @@ Level ashRoad() {
     u.push_back(monster("Fire Worm", 0, 8, 4, AIMode::InRange));
     u.push_back(monster("Fire Worm", 1, 11, 3, AIMode::InRange));
     u.push_back(monster("Fire Worm", 1, 5, 2 + 1, AIMode::InRange));
-    u.push_back(monster("Skeleton", 2, 7, 1, AIMode::Hold));
-    u.push_back(monster("Skeleton", 2, 9, 1, AIMode::Hold));
+    u.push_back(monster("Cinder Golem", 1, 7, 1, AIMode::Hold));
+    u.push_back(monster("Cinder Golem", 1, 9, 1, AIMode::Hold));
     u.push_back(monster("Skeleton", 1, 3, 5));
     u.push_back(monster("Skeleton", 1, 12, 5));
     u.push_back(monster("Skeleton", 1, 8, 6));
@@ -1069,12 +1072,12 @@ Level redWorld() {
     u.push_back(monster("Dustcap", 4, 8, 2, AIMode::Hold));
     u.push_back(monster("Sand Worm", 3, 4, 2, AIMode::InRange));
     u.push_back(monster("Sand Worm", 3, 11, 1, AIMode::InRange));
-    u.push_back(monster("Sand Worm", 2, 2, 7));
-    u.push_back(monster("Sand Worm", 2, 13, 8));
+    u.push_back(monster("Stalker", 2, 2, 7));
+    u.push_back(monster("Stalker", 2, 13, 8));
     auto wave = [&](int turn, Unit unit) { lv.reinforcements.push_back({turn, unit}); };
     wave(3, monster("Gazer", 3, 1, 8));
     wave(3, monster("Gazer", 3, 14, 8));
-    wave(5, monster("Dustcap", 3, 1, 8));
+    wave(5, monster("Stalker", 3, 1, 8));
     wave(5, monster("Sand Worm", 3, 14, 8));
     lv.intro = {
         {"", "They step through the dark, one by one, holding hands like children. There is no sound. Then there is a great deal of sky."},

@@ -1,0 +1,47 @@
+# Shared moves for anything with the mannequin's joints. Parts a sprite doesn't have are ignored.
+# _f is the near side (sword arm), _b the far side (shield arm).
+stance torso:5 head:-3 leg_f:16 shin_f:10 leg_b:-20 shin_b:16
+
+idle
+  arm_f:22 fore_f:-72 arm_b:-22 fore_b:-50
+  arm_f:23 fore_f:-73 arm_b:-22 fore_b:-51 torso:0,0,1 head:1
+  arm_f:25 fore_f:-75 arm_b:-20 fore_b:-54 torso:1,0,1 head:1,0,1 cape:3 leg_f:1 shin_f:2 leg_b:-2 shin_b:3
+  arm_f:23 fore_f:-73 arm_b:-21 fore_b:-52 torso:1,0,1 head:0 cape:2
+
+# contact, down, pass, up; then the same with the legs swapped
+walk
+  leg_f:-46 shin_f:-2 leg_b:46 shin_b:6 arm_f:40 fore_f:-65 arm_b:-34 fore_b:-50 torso:5 cape:8
+  leg_f:-40 shin_f:14 leg_b:44 shin_b:34 arm_f:32 fore_f:-65 arm_b:-28 fore_b:-50 torso:7,0,1 cape:12
+  leg_f:-20 shin_f:0 leg_b:16 shin_b:50 arm_f:18 fore_f:-68 arm_b:-18 fore_b:-50 torso:6 cape:14
+  leg_f:0 shin_f:-6 leg_b:-14 shin_b:34 arm_f:4 fore_f:-72 arm_b:-10 fore_b:-50 torso:5,0,-1 cape:10
+  leg_f:12 shin_f:-2 leg_b:-10 shin_b:-8 arm_f:-6 fore_f:-74 arm_b:4 fore_b:-54 torso:5 cape:8
+  leg_f:10 shin_f:28 leg_b:-6 shin_b:10 arm_f:0 fore_f:-72 arm_b:0 fore_b:-54 torso:7,0,1 cape:12
+  leg_f:-18 shin_f:44 leg_b:16 shin_b:-8 arm_f:14 fore_f:-70 arm_b:-12 fore_b:-52 torso:6 cape:14
+  leg_f:-46 shin_f:26 leg_b:34 shin_b:-10 arm_f:28 fore_f:-66 arm_b:-24 fore_b:-50 torso:5,0,-1 cape:10
+
+# overhead chop: gather, raise, then down and through
+attack hit=3
+  torso:-4 arm_f:40 fore_f:-95 arm_b:-34 fore_b:-46 leg_f:4 shin_f:8 cape:-2
+  torso:-14 head:8 arm_f:-130 fore_f:-60 weapon:-10 arm_b:-46 fore_b:-30 leg_f:8 shin_f:12 leg_b:-6 cape:-8
+  torso:-16 head:9 arm_f:-150 fore_f:-60 weapon:-20 arm_b:-50 fore_b:-26 leg_f:8 shin_f:14 leg_b:-14 shin_b:8 cape:-10
+  root:0,7,0 torso:22 head:-12 arm_f:-78 fore_f:-8 weapon:50 arm_b:30 fore_b:-40 leg_f:26 shin_f:-4 leg_b:-34 shin_b:26 cape:26 +slash
+  root:0,8,0 torso:26 head:-14 arm_f:-56 fore_f:-4 weapon:44 arm_b:34 fore_b:-40 leg_f:28 shin_f:-4 leg_b:-36 shin_b:28 cape:18
+  root:0,3,0 torso:10 head:-4 arm_f:-10 fore_f:-50 weapon:10 arm_b:0 fore_b:-46 leg_f:12 shin_f:4 leg_b:-14 shin_b:12 cape:6
+
+hurt
+  root:0,-3,0 torso:-20 head:-14 arm_f:34 fore_f:-40 arm_b:-50 fore_b:-20 leg_f:-6 shin_f:12 leg_b:-10 cape:-14
+  root:0,-5,0 torso:-24 head:-8 arm_f:40 fore_f:-46 arm_b:-44 fore_b:-30 leg_f:-8 shin_f:18 leg_b:-14 shin_b:4 cape:-6
+  root:0,-2,0 torso:-8 head:0 arm_f:28 fore_f:-60 arm_b:-28 fore_b:-46 cape:4
+
+dodge
+  root:0,-6,0 torso:-10 head:6 arm_f:30 fore_f:-80 arm_b:-30 fore_b:-60 leg_f:10 shin_f:24 leg_b:-20 shin_b:30 cape:16
+  root:0,-13,-7 air torso:-16 head:10 arm_f:36 fore_f:-90 arm_b:-34 fore_b:-66 leg_f:-10 shin_f:50 leg_b:-34 shin_b:50 cape:30
+  root:0,-10,0 torso:14 head:-8 arm_f:26 fore_f:-80 arm_b:-20 fore_b:-60 leg_f:12 shin_f:26 leg_b:-24 shin_b:34 cape:-6
+
+# knocked back, to the knees, over
+death
+  root:0,-3,0 torso:-22 head:-16 arm_f:34 fore_f:-30 arm_b:-60 fore_b:-10 leg_f:-6 shin_f:14 cape:-10
+  root:0,-2,0 torso:14 head:22 arm_f:8 fore_f:-20 arm_b:-10 fore_b:-16 leg_f:-36 shin_f:80 leg_b:-10 shin_b:80 cape:4
+  root:-34,-4,0 fall torso:-6 head:-4 arm_f:20 fore_f:-20 weapon:40 arm_b:-30 fore_b:-10 leg_f:-46 shin_f:70 leg_b:-30 shin_b:70
+  root:-66,0,0 fall torso:-8 head:-8 arm_f:30 fore_f:-14 weapon:60 arm_b:-10 fore_b:-20 leg_f:-36 shin_f:40 leg_b:-20 shin_b:40
+  root:-90,6,0 fall torso:-5 head:-4 arm_f:20 fore_f:-10 weapon:80 arm_b:14 fore_b:-10 leg_f:-16 shin_f:0 leg_b:16 shin_b:-6

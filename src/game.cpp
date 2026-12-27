@@ -395,13 +395,16 @@ void Game::loadSprites() {
         {"Pegasus Knight", "pegasus", false}, {"General", "general", false}, {"Brigand", "brigand", false},
         {"Mercenary", "mercenary", false}, {"Soldier", "soldier", false}, {"Thief", "thief", false},
         // Free CC0 packs by LuizMelo (see CREDITS.md), imported with tools/import_strips.py.
-        {"Swordmaster", "swordmaster", false}, {"Huntress", "huntress", false}, {"Sage", "sage", false},
+        {"Swordmaster", "rin", false}, {"Huntress", "huntress", false}, {"Sage", "sage", false},
         {"Hero", "hero", false}, {"Myrmidon", "myrmidon", false}, {"Pyromancer", "pyromancer", false},
         {"Necromancer", "necromancer", false}, {"Ronin", "ronin", false}, {"Sellsword", "sellsword", false},
         {"Skeleton", "skeleton", false}, {"Goblin", "goblin", false}, {"Gazer", "eye", false},
         {"Sporeling", "mushroom", false}, {"Fire Worm", "fireworm", false}, {"Sentinel", "sentinel", false},
-        {"Blademaster", "blademaster", false}, {"First King", "king", false}, {"Cinder Queen", "king2", false},
+        {"Blademaster", "blademaster", false}, {"First King", "king", false}, {"Cinder Queen", "cinderqueen", false},
         {"Crusader", "crusader", false}, {"Duelist", "captain", false}, {"Warlock", "warlock", false},
+        // Drawn in art/ and built by tools/pelican.py (so are the Skeleton, Swordmaster and Cinder Queen above).
+        {"Mira", "mira", false}, {"Troubadour", "lyra", false}, {"Paladin", "ysolde", false},
+        {"Stalker", "alien", false}, {"Cinder Golem", "golem", false},
     };
     for (const auto& [cls, name, facesLeft] : files) {
         // Prefer an animation atlas (<name>_anim.png + .txt layout); fall back to a single still.
@@ -476,8 +479,6 @@ void Game::loadSprites() {
     const Variant variants[] = {
         // purple robe -> crimson, teal lining -> near-black
         {"Sorcerer", "Mage", {{{245, 330, 85, 1.15f, 0.85f}, {140, 235, 0, 0.25f, 0.45f}}, 0.8f}},
-        // blue caparison and trim -> gold, steel a shade brighter
-        {"Paladin", "Cavalier", {{{180, 260, -170, 1.0f, 1.25f}}, 1.12f}},
         // white pegasus -> shadowed, everything colored shifted toward violet
         {"Dark Flier", "Pegasus Knight", {{{0, 360, 120, 1.0f, 0.7f}}, 0.38f}},
         // grey iron -> blood-red plate, leather darkened
@@ -488,8 +489,6 @@ void Game::loadSprites() {
         {"Sniper", "Archer", {{{60, 175, 125, 0.95f, 0.75f}, {0, 59, 190, 0.55f, 0.8f}}, 0.85f}},
         // violet robe -> fen green, teal lining -> tarnished bronze
         {"Shaman", "Mage", {{{245, 330, -165, 0.85f, 0.7f}, {140, 235, -150, 0.6f, 0.75f}}, 0.85f}},
-        // blue caparison and trim -> rose, steel and white brighter
-        {"Troubadour", "Cavalier", {{{180, 260, 115, 0.85f, 1.15f}}, 1.12f}},
         // forest green -> autumn orange
         {"Ranger", "Archer", {{{60, 175, -95, 1.1f, 1.05f}}, 1.0f}},
         // grey iron -> cold blue steel, leathers -> moss
@@ -573,11 +572,16 @@ std::vector<Line> Game::withCast(std::vector<Line> lines) const {
     return lines;
 }
 
+// Which sprite a unit wears: its class's, unless it has one of its own (Mira shares a class with Kael).
+const std::string& Game::lookOf(const Unit& u) const {
+    return u.team == Team::Player && sprites.count(u.name) ? u.name : u.className;
+}
+
 std::string Game::classOf(const std::string& name) const {
     if (name.empty()) return "";
     for (const auto* group : {&units, &roster})
         for (const Unit& u : *group)
-            if (u.name == name) return u.className;
+            if (u.name == name) return lookOf(u);
     return storyClass(name);
 }
 
@@ -2744,7 +2748,7 @@ bool Game::facingLeft(int ui) const {
 }
 
 bool Game::drawUnitSprite(int ui, Vector2 feet, float scale, bool faceLeft, Color tint, bool battle) const {
-    return drawSprite(units[ui].className, pickAnim(ui), ui * 0.37f, feet, scale, faceLeft, tint, battle);
+    return drawSprite(lookOf(units[ui]), pickAnim(ui), ui * 0.37f, feet, scale, faceLeft, tint, battle);
 }
 
 bool Game::drawSprite(const std::string& cls, AnimPick pick, float phaseOffset, Vector2 feet, float scale, bool faceLeft,
@@ -2839,7 +2843,7 @@ void Game::drawUnits() const {
             const Strike& s = strikes[strikeIndex];
             int striker = s.byAttacker ? combatA : combatD;
             int victim = s.byAttacker ? combatD : combatA;
-            auto sp = sprites.find(u.className);
+            auto sp = sprites.find(lookOf(u));
             bool animated = sp != sprites.end() && sp->second.anims.count("attack");
             if (static_cast<int>(i) == striker && combatTimer < 0.35f && !animated) {
                 float k = std::sin(combatTimer / 0.35f * PI) * 0.3f;
@@ -2855,7 +2859,7 @@ void Game::drawUnits() const {
         if (u.done && phase == u.team) body = u.team == Team::Player ? Color{88, 96, 118, 255} : Color{120, 84, 84, 255};
         float alpha = u.hp <= 0 ? 0.35f : 1.0f;
 
-        auto sprite = sprites.find(u.className);
+        auto sprite = sprites.find(lookOf(u));
         if (sprite != sprites.end()) {
             const Sprite& sp = sprite->second;
             if (u.hp <= 0 && sp.anims.count("death")) alpha = 0.85f;
@@ -3455,7 +3459,7 @@ void Game::drawBattleScene() const {
         int ui = who[k];
         const Unit& u = units[ui];
         float alpha = 1;
-        auto sp = sprites.find(u.className);
+        auto sp = sprites.find(lookOf(u));
         bool deathAnim = sp != sprites.end() && sp->second.anims.count("death");
         if (u.hp <= 0 && !deathAnim) alpha = s ? 1 - smooth((t - impact - 0.55f) / 0.4f) : 0;  // after the topple
         Vector2 feet{fx[k], kFeetY};
@@ -3972,7 +3976,7 @@ void Game::drawPrep() const {
         bool in = prepPick[i], cur = static_cast<int>(i) == prepIndex;
         DrawRectangleRounded(r, 0.12f, 6, in ? Color{44, 74, 150, 255} : Color{32, 34, 48, 255});
         BeginScissorMode(static_cast<int>(r.x), static_cast<int>(r.y), static_cast<int>(r.width), static_cast<int>(r.height));
-        drawSprite(u.className, {in ? "idle" : "still", static_cast<float>(GetTime())}, i * 0.37f, {r.x + 27, r.y + r.height - 4}, 0.56f, false, in ? WHITE : Color{120, 120, 135, 255}, false);
+        drawSprite(lookOf(u), {in ? "idle" : "still", static_cast<float>(GetTime())}, i * 0.37f, {r.x + 27, r.y + r.height - 4}, 0.56f, false, in ? WHITE : Color{120, 120, 135, 255}, false);
         EndScissorMode();
         int x = static_cast<int>(r.x) + 56, w = static_cast<int>(r.width) - 60;
         drawFitted(u.name.c_str(), x, static_cast<int>(r.y) + 8, w, 18, in ? WHITE : kDim);
@@ -4026,7 +4030,7 @@ void Game::drawEpilogue() const {
         DrawRectangleRoundedLinesEx(r, 0.05f, 8, 3, Fade({170, 120, 60, 255}, a));
         int cx = static_cast<int>(r.x + w / 2), x = static_cast<int>(r.x + 22);
         DrawEllipse(cx, static_cast<int>(r.y + 196), 84, 14, Fade({200, 170, 120, 255}, 0.6f * a));
-        drawSprite(u.className, {"idle", static_cast<float>(GetTime())}, k * 0.5f, {r.x + w / 2, r.y + 196}, 1.35f, k == 1, Fade(WHITE, a), true);
+        drawSprite(lookOf(u), {"idle", static_cast<float>(GetTime())}, k * 0.5f, {r.x + w / 2, r.y + 196}, 1.35f, k == 1, Fade(WHITE, a), true);
         drawTextCentered(u.name.c_str(), cx, static_cast<int>(r.y + 218), 30, Fade({90, 40, 30, 255}, a));
         drawTextCentered(e.title, cx, static_cast<int>(r.y + 254), 18, Fade({160, 100, 40, 255}, a));
         DrawLineEx({r.x + 60, r.y + 280}, {r.x + w - 60, r.y + 280}, 1.5f, Fade({200, 160, 100, 255}, a));
@@ -4049,7 +4053,7 @@ void Game::drawTheEnd() const {
             float up = smoothstep01((screenT - 0.05f * (from + i)) / 0.4f);
             DrawEllipse(static_cast<int>(x), static_cast<int>(y), 28, 6, Fade(BLACK, 0.25f * up));
             float hop = std::max(0.0f, static_cast<float>(std::sin(GetTime() * 4 + from + i * 1.3f))) * 6;
-            drawSprite(line[from + i]->className, {"idle", static_cast<float>(GetTime())}, i * 0.4f, {x, y - hop}, 0.92f, x > W / 2, Fade(WHITE, up), true);
+            drawSprite(lookOf(*line[from + i]), {"idle", static_cast<float>(GetTime())}, i * 0.4f, {x, y - hop}, 0.92f, x > W / 2, Fade(WHITE, up), true);
         }
     }
     drawSprite(classOf("Rowan"), {"idle", static_cast<float>(GetTime())}, 0, {W / 2, 488}, 1.12f, false, WHITE, true);

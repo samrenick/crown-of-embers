@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 -20 320 240" data-feet="47,132" data-scale="1" data-raw="1" data-patch="archer">
+  <!-- The archer, cut from the first idle frame at the neck and knees. -->
+  <defs>
+    <clipPath id="c1"><path d="M34 15H72V46L64 50 56 55 48 52 41 44 34 40z"/></clipPath>
+    <clipPath id="c2"><path d="M4 26H34V40L41 44 48 52 56 55 64 50 66 45 76 45V101H56L50 109H29L19 125H4z"/></clipPath>
+    <clipPath id="c3"><path d="M29 100H46L40 134H22z"/></clipPath>
+    <clipPath id="c4"><path d="M50 98H72V134H50z"/></clipPath>
+  </defs>
+  <g id="leg_b" data-parent="body" data-pivot="37,104"><image href="cell:archer/idle/0" clip-path="url(#c3)"/></g>
+  <g id="leg_f" data-parent="body" data-pivot="59,102"><image href="cell:archer/idle/0" clip-path="url(#c4)"/></g>
+  <g id="body" data-pivot="47,104"><path d="M40 42h26v14h-26z" fill="#2c1c18"/><image href="cell:archer/idle/0" clip-path="url(#c2)"/></g>
+  <g id="head" data-parent="body" data-pivot="52,50"><image href="cell:archer/idle/0" clip-path="url(#c1)"/></g>
+</svg>

@@ -1,0 +1,5 @@
+death
+  fall root:0,-3,0 body:-12 head:-12 leg_f:8 leg_b:6
+  fall root:16,0,0 body:10 head:12 leg_f:14 leg_b:-24
+  fall root:52,-14,0 body:14 head:10 leg_f:16 leg_b:-14
+  fall -body -head -leg_f -leg_b +fallen

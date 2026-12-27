@@ -1,0 +1,18 @@
+use humanoid
+stance torso:4 weapon:-6 head:0,0,3
+
+attack hit=3
+  torso:-4 arm_f:40 fore_f:-95 arm_b:-34 fore_b:-46 leg_f:4 shin_f:8 cape:-2
+  torso:-14 head:8 arm_f:-130 fore_f:-60 weapon:-10 arm_b:-46 fore_b:-30 leg_f:8 shin_f:12 leg_b:-6 cape:-8
+  torso:-16 head:9 arm_f:-150 fore_f:-60 weapon:-20 arm_b:-50 fore_b:-26 leg_f:8 shin_f:14 leg_b:-14 shin_b:8 cape:-10
+  root:0,7,0 torso:22 head:-12 arm_f:-78 fore_f:-8 weapon:50 arm_b:30 fore_b:-40 leg_f:26 shin_f:-4 leg_b:-34 shin_b:26 cape:26 trail +slash
+  root:0,8,0 torso:26 head:-14 arm_f:-56 fore_f:-4 weapon:44 arm_b:34 fore_b:-40 leg_f:28 shin_f:-4 leg_b:-36 shin_b:28 cape:18
+  root:0,3,0 torso:10 head:-4 arm_f:-10 fore_f:-50 weapon:10 arm_b:0 fore_b:-46 leg_f:12 shin_f:4 leg_b:-14 shin_b:12 cape:6
+
+# the bones let go: it folds straight down and the skull lands on the pile
+death
+  root:0,-3,0 torso:-18 head:-20 jaw:14 arm_f:34 fore_f:-30 arm_b:-60 fore_b:-10 leg_f:-6 shin_f:14 cape:-10
+  torso:18 head:14 jaw:18 arm_f:12 fore_f:-10 arm_b:-6 fore_b:-10 leg_f:-50 shin_f:104 leg_b:-34 shin_b:108
+  fall torso:36,0,4 head:26,0,3 jaw:20,0,2 arm_f:30,-3,2 fore_f:20,0,2 weapon:-4 arm_b:-50,2,4 fore_b:-30 leg_f:-78,0,2 shin_f:150 leg_b:-70,0,2 shin_b:140 cape:-20
+  fall +heap -cape -torso -hips -arm_b -fore_b -leg_f -leg_b -shin_f -shin_b -foot_f -foot_b -arm_f -fore_f -pad head:10,0,20 jaw:24,2,1 shield:-70,22,12 weapon:30,-12,14
+  fall +heap -cape -torso -hips -arm_b -fore_b -leg_f -leg_b -shin_f -shin_b -foot_f -foot_b -arm_f -fore_f -pad -eyes head:16,1,36 jaw:10,1,0 shield:-52,26,22 weapon:4,-18,22

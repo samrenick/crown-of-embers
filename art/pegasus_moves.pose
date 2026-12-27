@@ -1,0 +1,9 @@
+dodge
+  fall horse:-7,-8,0 wing_f:10 wing_b:-8 head:4
+  air horse:-12,-22,-20 wing_f:-14 wing_b:10 head:6
+  air horse:-4,-12,-10 wing_f:12 wing_b:-8 head:2
+
+hurt
+  fall horse:-10,-5,0 wing_f:14 wing_b:-6 head:-16
+  fall horse:-12,-8,0 wing_f:8 wing_b:-4 head:-10
+  fall horse:-4,-3,0 wing_f:4 head:-3

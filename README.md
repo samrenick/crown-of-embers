@@ -76,7 +76,18 @@ Beating chapter 13 leads to the ending: Rowan's choice, the homecoming, and what
 
 Every chapter has its own ground, trees, stone, water and weather (see `themeOf` in `src/game.cpp`).
 
-The Swordmaster, Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
+The Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
+
+**Drawing sprites:** the Skeleton, Swordmaster, Cinder Queen, Stalker, Cinder Golem, Mira, Lyra (Troubadour) and Ysolde (Paladin), and the animations that were missing from the Lord, Archer, Soldier, Cavalier, Pegasus Knight, Mage, General and Brigand (cut from their existing frames), are drawn in `art/` as jointed SVG puppets with a text file of poses, and turned into pixel-art atlases by `tools/pelican.py` (`brew install librsvg`):
+
+```sh
+python3 tools/pelican.py new wraith       # start from the mannequin
+python3 tools/pelican.py preview wraith   # contact sheet and GIF in build/pelican/
+python3 tools/pelican.py build wraith     # write assets/sprites/wraith_anim.png + .txt
+make sprites                              # rebuild them all
+```
+
+The file formats are described at the top of the script. A new sprite also needs a line in `loadSprites`; one named after a character (like Mira) is used for that character alone.
 
 New enemy classes (Berserker, Warden, Sniper, Shaman) are palette swaps built in code from existing sprite art (see `loadSprites` in `src/game.cpp`), so they share the base classes' animations.
 
@@ -84,7 +95,7 @@ Each chapter opens with a short scene, and bosses have something to say the firs
 
 **Villages** (red-roofed houses) give a gift to the first unit that ends its move on one and picks **Visit**: a permanent stat boost or a reforged weapon (+Mt; a reforged staff heals more). Raiders (brigands and thieves) head straight for villages and burn them, and the gift is lost, so get there first or block the gate.
 
-**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Those four are palette swaps of existing art. In the later chapters, Aldric the Crusader (chapter 9) and Sylvi the Sentinel (chapter 11) join at the start, and Jory the Duelist (9), Grub the Goblin and Tavik the Blademaster (10), Vesper the Warlock (11) and Blink the Blinkling (12) can be talked over.
+**Recruiting:** enemies with a speech bubble over them can be won over. Move Rowan next to them and choose **Talk**. Hale (chapter 2), Kael (chapter 4), Orin (chapter 6) and Sera (chapter 8) can join this way, and they stay with the army. Four more wanderers can be recruited the same way: Rin the Swordmaster (chapter 1), Wren the Huntress (chapter 3, a spear that reaches 1-2 tiles), Ozric the Sage (chapter 5) and Dain the Hero (chapter 7). Bram the Warrior (chapter 4) can be talked over too, and Lyra the Troubadour (a mounted healer, chapter 2), Quill the Ranger (Longbow, chapter 3) and Ash the Falcon Knight (chapter 6) simply join when their chapter begins. Bram, Quill and Ash are palette swaps of existing art. In the later chapters, Aldric the Crusader (chapter 9) and Sylvi the Sentinel (chapter 11) join at the start, and Jory the Duelist (9), Grub the Goblin and Tavik the Blademaster (10), Vesper the Warlock (11) and Blink the Blinkling (12) can be talked over.
 
 **Party select:** from chapter 9 you choose who marches (12, or 14 for the finale). Everyone else stays safely in camp.
 
@@ -104,7 +115,7 @@ Your whole army carries over between chapters with their levels and EXP, and any
 - **Feel:** screen shake on crits and kills; hold Z during the enemy phase to speed it up 3x.
 - **Anime flair:** critical hits, and killing blows dealt to or by a boss, open with a cut-in: a slanted band in the striker's team colours, a close-up of them with speed lines, and their battle cry. The blow then lands on an impact frame (a split second of white with black silhouettes and manga focus lines). Melee dashes leave speed lines, phase banners slash across the map, level ups get a turning sunburst with stat gains that pop in one by one, and story scenes have drifting cherry petals, name ribbons, and portraits that hop on a shout or sweat when uneasy.
 - **Battle backdrops:** the battle scene draws a layered pixel-art backdrop that drifts slowly: forest when the defender stands in a forest (and in chapters 1, 5 and 6), mountains on mountains or peaks (and in chapters 3 and 4). The city, walls, castle, caves and Red World have backdrops drawn in code. Drop numbered layers into `assets/backgrounds/<name>/` (1.png at the back) to add one. Third-party art is listed in `CREDITS.md`.
-- **Sprite variants:** some classes (Sorcerer, Paladin, Dark Flier) reuse another class's animation atlas with a palette swap built at load time (`recolorImage` in `src/game.cpp`).
+- **Sprite variants:** some classes (Sorcerer, Dark Flier) reuse another class's animation atlas with a palette swap built at load time (`recolorImage` in `src/game.cpp`).
 - **Effective weapons:** bows deal triple might against fliers; the Rapier deals triple might against armored and cavalry units.
 - **Rescue:** after moving, choose **Rescue** from the action menu to pick up an adjacent ally. The carrier fights at half Skill and Speed, and the carried unit can't be targeted. Use **Drop** from the action menu to set them down on an adjacent tile. If the carrier falls, the carried unit is dropped where it stood.
 - **Healing:** staff healing (healers can target themselves), plus forts and the throne restore HP at the start of each phase.

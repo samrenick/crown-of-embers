@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 -20 350 240" data-feet="58,114" data-scale="1" data-raw="1" data-patch="soldier">
+  <!-- The soldier, cut from the first walking frame, with a neck and a spear drawn in. -->
+  <defs>
+    <clipPath id="c0"><path d="M30 86H57V108H30z"/></clipPath>
+    <clipPath id="c1"><path d="M57 84H80V114H57z"/></clipPath>
+    <clipPath id="c3"><path d="M28 40H49L55 43 58 45H66L71 41H95V88H57V90H40L38 88H28z"/></clipPath>
+    <clipPath id="c4"><path d="M34 69H45V80H34z"/></clipPath>
+    <clipPath id="c5"><path d="M46 10H72L71 40 66 44H58L55 42 49 40z"/></clipPath>
+  </defs>
+  <g id="leg_b" data-parent="body" data-pivot="50,86"><image href="cell:soldier/walk/0" clip-path="url(#c0)"/></g>
+  <g id="leg_f" data-parent="body" data-pivot="67,86"><image href="cell:soldier/walk/0" clip-path="url(#c1)"/></g>
+  <g id="spear" data-parent="body" data-pivot="40,74.500"><path d="M8 72.500h76v4h-76z" fill="#17101a"/><path d="M9 73.500h74v2h-74z" fill="#7a5230"/><path d="M82 71l6-1 14 4.500-14 4.500-6-1z" fill="#17101a"/><path d="M83 72.500h5l10 2-10 2h-5z" fill="#c9d6e2"/></g>
+  <g id="body" data-pivot="58,86"><path d="M50 41h22v9h-22z" fill="#17101a"/><path d="M52 42h18l2 6-6 3h-10l-6-3z" fill="#56687a"/><path d="M53 43h16v1h-16z" fill="#8ea4b8"/><image href="cell:soldier/walk/0" clip-path="url(#c3)"/></g>
+  <g id="hand" data-parent="body" data-pivot="40,74"><image href="cell:soldier/walk/0" clip-path="url(#c4)"/></g>
+  <g id="head" data-parent="body" data-pivot="60,43"><image href="cell:soldier/walk/0" clip-path="url(#c5)"/></g>
+</svg>

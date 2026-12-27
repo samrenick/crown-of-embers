@@ -1,0 +1,11 @@
+use humanoid
+stance torso:6 head:-4 weapon:-4 leg_f:4 leg_b:-6
+
+# sheathed low, one step, one cut
+attack hit=3
+  torso:6 arm_f:30 fore_f:-60 weapon:160 arm_b:10 fore_b:-50 leg_f:6 shin_f:10 leg_b:-10 shin_b:14 cape:-6
+  root:0,-5,0 torso:14 head:-8 arm_f:26 fore_f:-50 weapon:150 arm_b:20 fore_b:-60 leg_f:10 shin_f:14 leg_b:-24 shin_b:34 cape:-10
+  root:0,-6,0 torso:18 head:-12 arm_f:28 fore_f:-50 weapon:156 arm_b:24 fore_b:-64 leg_f:10 shin_f:16 leg_b:-28 shin_b:40 cape:-12
+  root:0,16,0 torso:14 head:-10 arm_f:-96 fore_f:-10 weapon:78 arm_b:50 fore_b:-20 leg_f:40 shin_f:-6 leg_b:-42 shin_b:30 cape:44 trail +slash
+  root:0,16,0 torso:10 head:-6 arm_f:-116 fore_f:-14 weapon:70 arm_b:46 fore_b:-24 leg_f:40 shin_f:-6 leg_b:-42 shin_b:30 cape:34
+  root:0,6,0 torso:4 arm_f:-20 fore_f:-60 weapon:20 arm_b:0 fore_b:-46 leg_f:16 shin_f:2 leg_b:-16 shin_b:14 cape:12

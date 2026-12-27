@@ -1,0 +1,27 @@
+use humanoid
+# hunched, blades folded like a mantis
+stance torso:16 head:-12 leg_f:18 shin_f:14 leg_b:-34 shin_b:26 cape:0
+
+idle
+  arm_f:14 fore_f:-92 arm_b:-60 fore_b:-74 cape:0 tail2:0
+  arm_f:15 fore_f:-93 arm_b:-59 fore_b:-75 torso:1 cape:4 tail2:8 jaw:2
+  arm_f:18 fore_f:-96 arm_b:-57 fore_b:-78 torso:3,0,1 head:-2 cape:8 tail2:16 jaw:6
+  arm_f:18 fore_f:-97 arm_b:-57 fore_b:-78 torso:3,0,1 head:-2 cape:8 tail2:20 jaw:4
+  arm_f:16 fore_f:-94 arm_b:-58 fore_b:-76 torso:1 head:-1 cape:4 tail2:12
+  arm_f:14 fore_f:-92 arm_b:-60 fore_b:-74 cape:0 tail2:4
+
+# coil, then both blades at once
+attack hit=3
+  root:0,-3,0 torso:-2 arm_f:16 fore_f:-120 arm_b:-20 fore_b:-110 leg_f:10 shin_f:10 cape:10 tail2:14
+  root:0,-7,0 torso:-16 head:10 jaw:12 arm_f:-100 fore_f:-80 arm_b:-116 fore_b:-70 leg_f:14 shin_f:16 leg_b:-6 cape:22 tail2:20
+  root:0,-8,0 torso:-20 head:12 jaw:18 arm_f:-116 fore_f:-80 arm_b:-130 fore_b:-70 leg_f:14 shin_f:20 leg_b:-10 shin_b:8 cape:26 tail2:24
+  root:0,12,0 torso:16 head:-14 jaw:24 arm_f:-74 fore_f:-14 arm_b:-90 fore_b:-10 leg_f:40 shin_f:-8 leg_b:-38 shin_b:30 cape:-22 tail2:-16 trail +slash
+  root:0,13,0 torso:20 head:-14 jaw:16 arm_f:-40 fore_f:-14 arm_b:-56 fore_b:-10 leg_f:42 shin_f:-8 leg_b:-40 shin_b:32 cape:-18 tail2:-10
+  root:0,5,0 torso:6 head:-6 jaw:4 arm_f:-10 fore_f:-70 arm_b:-36 fore_b:-60 leg_f:18 shin_f:0 leg_b:-14 shin_b:12 cape:-6
+
+death
+  root:0,-3,0 torso:-26 head:-10 jaw:16 arm_f:34 fore_f:-30 arm_b:-60 fore_b:-10 leg_f:-6 shin_f:14 cape:10
+  torso:4 head:22 jaw:20 arm_f:-10 fore_f:-50 arm_b:-20 fore_b:-50 leg_f:-46 shin_f:80 leg_b:-10 shin_b:80 cape:14 tail2:20
+  root:-40,-2,0 fall torso:-14 head:-4 jaw:20 arm_f:10 fore_f:-60 arm_b:-50 fore_b:-30 leg_f:-46 shin_f:70 leg_b:-30 shin_b:70 cape:34 tail2:20
+  root:-84,8,0 fall torso:-18 head:16 jaw:20 arm_f:-30 fore_f:-60 arm_b:-60 fore_b:-40 leg_f:-60 shin_f:80 leg_b:-30 shin_b:60 cape:-84 tail2:-30
+  root:-90,10,0 fall torso:-16 head:20 jaw:16 arm_f:18 fore_f:-4 arm_b:-6 fore_b:4 leg_f:-34 shin_f:40 leg_b:20 shin_b:-10 cape:-96 tail2:-24 -eyes -glow

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -20 310 220" data-feet="66,113" data-scale="1" data-raw="1" data-patch="lord">
+  <!-- Rowan, cut from the first drawn idle frame at the neck, waist, hips and sword hand. -->
+  <defs>
+    <clipPath id="c1"><path d="M40 0H84V30L76 37 70 39 62 36 57 32 46 30z"/></clipPath>
+    <clipPath id="c2"><path d="M14 29H57L62 35 70 38 76 36 84 36 88 58 77 66V78H44L42 70 14 68z"/></clipPath>
+    <clipPath id="c3"><path d="M20 72H61V84L48 115H20z"/></clipPath>
+    <clipPath id="c4"><path d="M61 70H80L84 82 92 115H64L61 84z"/></clipPath>
+    <clipPath id="c5"><path d="M78 65L88 58 100 60 118 94 112 98 92 80 79 79z"/></clipPath>
+  </defs>
+  <g id="leg_b" data-parent="body" data-pivot="54,76"><image href="cell:lord/idle/1" clip-path="url(#c3)"/></g>
+  <g id="leg_f" data-parent="body" data-pivot="70,76"><image href="cell:lord/idle/1" clip-path="url(#c4)"/></g>
+  <g id="sword" data-parent="body" data-pivot="85,66"><image href="cell:lord/idle/1" clip-path="url(#c5)"/></g>
+  <g id="body" data-pivot="60,76"><path d="M52 32h24v10h-24zM48 66h26v10h-26z" fill="#141a38"/><image href="cell:lord/idle/1" clip-path="url(#c2)"/></g>
+  <g id="head" data-parent="body" data-pivot="66,36"><image href="cell:lord/idle/1" clip-path="url(#c1)"/></g>
+</svg>
