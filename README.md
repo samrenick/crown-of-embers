@@ -83,8 +83,6 @@ Every chapter has its own ground, trees, stone, water and weather (see `themeOf`
 
 The Huntress, Sage, Hero, Myrmidon, Pyromancer, Necromancer, Ronin and Sellsword use free CC0 sprite packs by LuizMelo (see CREDITS.md), turned into atlases by `tools/import_strips.py`.
 
-**One character's own look:** an atlas registered under a name instead of a class (Elsa, Mira) is worn only by that companion; enemies of the class keep the class's sprite (`lookOf` in `src/game.cpp`).
-
 **Drawing sprites:** the Skeleton, Swordmaster, Cinder Queen, Stalker, Cinder Golem, Ooze, Wraith, Maren (Lightbearer), Dragon and their recolours, Mira, Lyra (Troubadour) and Ysolde (Paladin), and the animations that were missing from the Lord, Archer, Soldier, Cavalier, Pegasus Knight, Mage, General and Brigand (cut from their existing frames), are drawn in `art/` as jointed SVG puppets with a text file of poses, and turned into pixel-art atlases by `tools/pelican.py` (`brew install librsvg`):
 
 ```sh

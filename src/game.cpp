@@ -432,7 +432,7 @@ void Game::loadSprites() {
         {"Blademaster", "blademaster", false}, {"First King", "king", false}, {"Cinder Queen", "cinderqueen", false},
         {"Crusader", "crusader", false}, {"Duelist", "captain", false}, {"Warlock", "warlock", false},
         // Drawn in art/ and built by tools/pelican.py (so are the Skeleton, Swordmaster and Cinder Queen above).
-        {"Elsa", "elsa", false}, {"Mira", "mira", false}, {"Troubadour", "lyra", false}, {"Paladin", "ysolde", false},
+        {"Mira", "mira", false}, {"Troubadour", "lyra", false}, {"Paladin", "ysolde", false},
         {"Stalker", "alien", false}, {"Cinder Golem", "golem", false},
         {"Ooze", "ooze", false}, {"Ooze King", "gulp", false}, {"Wraith", "wraith", false}, {"Gravekeeper", "gravekeeper", false},
         {"Lightbearer", "maren", false}, {"Frost Golem", "frostgolem", false}, {"Winter Queen", "winter", false},
