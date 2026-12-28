@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/drake.svg
-cell 449 240 195 238
+cell 382 204 166 202
 idle 6
 walk 6
 attack 6 3

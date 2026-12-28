@@ -16,13 +16,16 @@ Every top-level <g id="..."> is a part. Document order is drawing order. On the 
     data-outline="#14101a" silhouette outline, or "none"
     data-detail="2"       draw this many times finer (use a scale that divides by it), and light parts as rounded forms
     data-round="1.2"      with detail, how far corners of straight-edged shapes are softened (0 = off; sharp points stay)
-    data-size, data-battle  optional "size" and "scale" lines for the game's .txt
+    data-size="0.8"       how big to draw the whole character (it is drawn at that size, so pixels stay square and whole)
+    data-battle="1.36"    optional "scale" line for the game's .txt (riders)
+    data-grade="0"        keep the SVG's own bright colours instead of the muted, grainy finish the older sprites have
     data-patch="soldier"  add or replace rows in that existing atlas instead of building a new one
     data-raw="1"          no automatic outline, seams or shade: for puppets cut from finished art
     data-drop="staff"     parts to leave out
     data-base="mira" data-swap="#3d6fb8:#c9983a ..."   a whole other puppet, recoloured (needs no parts of its own)
 An <image href="cell:lord/idle/1"/> is frame 1 of the lord atlas's idle row; clip-paths cut it into parts.
 On a part:
+    data-face="#f2c5a2"   skin (and blush) colours to leave unshaded, on heads
     data-pivot="x,y"      joint it turns about            data-parent="torso"  part that carries it
     data-size="0.85"      grows or shrinks the part, and all it carries, about its joint
     data-shade="1"        depth of automatic shadow on the side away from the light (0 = off)
@@ -300,12 +303,14 @@ class Puppet:
         self.fine = int(self.opt.get("detail", 1))
         if self.scale % self.fine: die(f"{name}: data-scale must be a multiple of data-detail")
         self.scale //= self.fine
+        if self.fine > 1: self.fine *= float(self.opt.get("size", 1))
+        self.muted = self.fine != 1 and "raw" not in self.opt and self.opt.get("grade") != "0"
         bend = float(self.opt.get("round", 1.2 if self.fine > 1 else 0))
         if bend:
             for e in root.iter(SVG + "path"):
                 if e.get("fill") != "none" and not e.get("stroke"): e.set("d", soften(e.get("d"), bend))
         self.uw, self.uh = self.w, self.h  # in SVG units; everything after rendering is in pixels
-        self.w, self.h, self.at = self.w * self.fine, self.h * self.fine, (self.at[0] * self.fine, self.at[1] * self.fine)
+        self.w, self.h, self.at = round(self.w * self.fine), round(self.h * self.fine), (self.at[0] * self.fine, self.at[1] * self.fine)
         self.defs = [e for e in root if e.tag in (SVG + "defs", SVG + "style")]
         self.parts = [e for e in root if e.tag == SVG + "g" and e.get("id") and e.get("id") not in self.opt.get("drop", "").split()]
         self.by_id = {p.get("id"): p for p in self.parts}
@@ -410,7 +415,7 @@ class Puppet:
         big = load_raw(res.stdout)
         out = {}
         for r, (a, f) in enumerate(frames):
-            tiles = []
+            tiles, ms = [], self.matrices(f)
             for c, p in enumerate(self.parts):
                 t = {}
                 if self.visible(p, f):
@@ -421,10 +426,21 @@ class Puppet:
                         for x, alpha in enumerate(row[3::4]):
                             if alpha: t[x, y] = tuple(row[x * 4:x * 4 + 4])
                 tiles.append((p, t))
-            out.setdefault(a, []).append(self.compose(tiles, f, f"{a} {len(out.get(a, []))}"))
+            out.setdefault(a, []).append(self.compose(tiles, f, f"{a} {len(out.get(a, []))}", ms))
         return out[only]
 
-    def compose(self, tiles, frame, label):
+    def weave(self, m):
+        """Grain for a part: a number from -1 to 1 for each pixel, fixed to the part so it moves with it."""
+        a, b, c, d, e, f = m
+        det, s = (a * d - b * c) or 1, self.fine
+
+        def at(x, y):
+            u, v = x / s + self.ox - e, y / s + self.oy - f
+            u, v = (d * u - c * v) / det * s, (a * v - b * u) / det * s
+            return 0.6 * speck(u / 2.6, v / 3.4) + 0.4 * speck(u + 50, v + 50)
+        return at
+
+    def compose(self, tiles, frame, label, ms):
         canvas, raw = {}, "raw" in self.opt
         limb = {}  # parts joined to each other are lit as one form
         if self.fine > 1:
@@ -443,7 +459,11 @@ class Puppet:
             depth = int(p.get("data-shade", 0 if raw else 1))
             pid, up = p.get("id"), p.get("data-parent")
             if depth and self.fine > 1:
-                solid = light(solid, limb[top[p.get("id")]], (1.5 + depth * 1.6) * self.fine)
+                solid = light(solid, limb[top[p.get("id")]], (1.5 + depth * 1.6) * self.fine,
+                              self.weave(ms[pid]) if self.muted and pid != "head" else None)
+                if p.get("data-face"):  # a face is lit flat: shadow along a jaw reads as a beard
+                    face = {tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for c in p.get("data-face").split()}
+                    solid.update((xy, q) for xy, q in t.items() if q in face)
             elif depth:
                 shaded = {}
                 for (x, y), q in solid.items():
@@ -471,9 +491,12 @@ class Puppet:
                     if nb not in canvas: canvas[nb] = (edge, "line")
                     elif canvas[nb][1] == "fx": canvas[nb] = (over(canvas[nb][0], ink), "line")
 
+        if self.muted:
+            canvas = {xy: (q if o == "fx" else mute(q), o) for xy, (q, o) in canvas.items()}
+
         if "trail" in frame["flags"]:
             body = [(xy, q) for xy, (q, o) in canvas.items() if o not in ("fx", "line")]
-            for back, alpha in ((9 * self.fine, 130), (18 * self.fine, 70), (27 * self.fine, 34)):
+            for back, alpha in ((round(9 * self.fine), 130), (round(18 * self.fine), 70), (round(27 * self.fine), 34)):
                 for (x, y), q in body:
                     if (x - back, y) not in canvas: canvas[x - back, y] = (tone(q, 1)[:3] + (alpha,), "fx")
 
@@ -492,7 +515,26 @@ class Puppet:
         return img
 
 
-def light(pixels, solid, reach):
+def speck(u, v):
+    n = (math.floor(u) * 374761393 + math.floor(v) * 668265263) & 0xffffffff
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+    return ((n ^ (n >> 16)) & 1023) / 511.5 - 1
+
+
+_muted = {}
+
+
+def mute(q):
+    """Toward the older sprites' look: less candy in the colours, deeper darks."""
+    if q not in _muted:
+        h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in q[:3]))
+        skin = 0.02 < h < 0.11 and s < 0.6 and v > 0.45
+        if not skin: s, v = s * 0.8, v * (0.8 + 0.14 * v)
+        _muted[q] = tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, s, v)) + (q[3],)
+    return _muted[q]
+
+
+def light(pixels, solid, reach, grain=None):
     """Shades the pixels of a part, within the whole limb `solid`, as if it were rounded: its height rises from the edge over `reach` pixels, and the slope is
     lit from the upper left in clean bands, cel style."""
     if not pixels: return pixels
@@ -523,6 +565,7 @@ def light(pixels, solid, reach):
                 gy += up.get((x + j, y + i), 0) * i
         gx, gy = gx / 30, gy / 30
         lit = (gx * 0.55 + gy * 0.83) / math.sqrt(gx * gx + gy * gy + 0.35)
+        if grain: lit += 0.42 * grain(x, y) - 0.06
         step = 2 if lit > 0.86 else 1 if lit > 0.5 else 0 if lit > -0.42 else -1 if lit > -0.8 else -2
         out[x, y] = tone(q, step) if step else q
     return out
@@ -601,7 +644,7 @@ def build(name):
         return patch(p, note, cells, cw, ch, ax, fy)
     atlas = Image(cw * max(map(len, cells.values())), ch * len(cells))
     lines = [note, f"cell {cw} {ch} {ax} {fy}"]
-    if "size" in p.opt: lines.append("size " + p.opt["size"])
+    if "size" in p.opt and p.fine == 1: lines.append("size " + p.opt["size"])
     if "battle" in p.opt: lines.append("scale " + p.opt["battle"])
     for r, (a, fs) in enumerate(cells.items()):
         for c, f in enumerate(fs): atlas.paste(f, c * cw, r * ch)

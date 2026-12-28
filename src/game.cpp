@@ -1948,6 +1948,14 @@ void Game::updatePlayerIdle(const Input& in) {
     if (!in.confirm) return;
     if (in.click && in.tapX < 0) return;  // a tap on the info strip
     int u = unitAt(cursorX, cursorY);
+    if (touchUI && in.click && u < 0 && in.tapY + 1 < map.h && in.mouse.y - in.tapY * TILE > TILE * 0.4f) {
+        // Sprites stand taller than their tile, so a finger on someone's head means them, not the ground behind.
+        int below = unitAt(in.tapX, in.tapY + 1);
+        if (below >= 0) {
+            u = below;
+            ++cursorY;
+        }
+    }
     if (in.click && inspect >= 0 && (u < 0 || units[u].team != Team::Enemy)) {
         inspect = -1;  // tapping away from an enemy's range just hides it
         return;
@@ -1981,10 +1989,14 @@ void Game::updateSelected(const Input& in) {
                : standable(active, reach, t) ? t
                                              : closestStandable(active, cursorX, cursorY);
     if (dest >= 0) path = pathTo(reach, dest);
-    // On the phone a tap past the range walks as far that way as it can, like the keyboard does (the Back
-    // button backs out). With a mouse, clicking away still cancels.
-    bool offRange = in.click && !touchUI && (in.tapX < 0 || (!moveMask[t] && strikeTile < 0));
-    if (in.click && in.tapX < 0 && touchUI) return;  // a tap on the info strip
+    // On the phone a tap past the range walks as far that way as it can, like the keyboard does; tapping the
+    // side panel (or Back) lets go of the unit, and tapping another of ours picks that one instead.
+    // With a mouse, clicking away still cancels.
+    bool offRange = in.click && (in.tapX < 0 || (!touchUI && !moveMask[t] && strikeTile < 0));
+    if (touchUI && in.click && foe >= 0 && foe != active && units[foe].team == Team::Player && !units[foe].done) {
+        selectUnit(foe);
+        return;
+    }
     if (touchUI && in.click && strikeTile >= 0 && (prevX != cursorX || prevY != cursorY)) return;  // first tap: preview
     if (in.cancel || offRange) {
         audio.play(Sfx::Cancel);
@@ -3332,7 +3344,7 @@ void Game::drawStrip(int px) const {
     const char* hint = "";
     switch (state) {
         case State::PlayerIdle: hint = inspect >= 0 ? "Tap anywhere to hide its range" : "Tap a unit to move it. Tap open ground for the menu."; break;
-        case State::Selected: hint = "Tap a blue tile to move, an enemy twice to attack. Tap past the blue to go as far as you can. Back cancels."; break;
+        case State::Selected: hint = "Tap a blue tile to move, an enemy twice to attack. Tap here to deselect."; break;
         case State::Menu: hint = "Tap outside to go back"; break;
         case State::Target: hint = "Tap the target again to confirm. Tap away to go back."; break;
         case State::Combat: hint = sceneActive ? "Hold to fast-forward" : ""; break;

@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/frostgolem.svg
-cell 259 172 130 170
+cell 233 155 118 154
 idle 4
 walk 6
 attack 6 3

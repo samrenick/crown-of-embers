@@ -1,6 +1,5 @@
 # built by tools/pelican.py from art/lyra.svg
-cell 246 180 130 178
-size 0.72
+cell 168 115 89 113
 scale 1.36
 idle 5
 walk 6

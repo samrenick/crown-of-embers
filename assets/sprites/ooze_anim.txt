@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/ooze.svg
-cell 261 102 107 86
+cell 222 88 91 75
 idle 5
 walk 4
 attack 6 3

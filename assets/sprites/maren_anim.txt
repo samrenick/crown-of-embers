@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/maren.svg
-cell 246 216 102 174
+cell 183 160 76 128
 idle 6
 walk 4
 attack 6 3

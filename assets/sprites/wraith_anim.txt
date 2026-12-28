@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/wraith.svg
-cell 229 193 100 191
+cell 184 155 81 154
 idle 6
 walk 4
 attack 6 3

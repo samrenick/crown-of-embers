@@ -1,6 +1,5 @@
 # built by tools/pelican.py from art/gravekeeper.svg
-cell 229 193 100 191
-size 1.2
+cell 218 183 95 181
 idle 6
 walk 4
 attack 6 3

@@ -1,6 +1,5 @@
 # built by tools/pelican.py from art/drakeling.svg
-cell 449 240 195 238
-size 0.62
+cell 235 125 102 124
 idle 6
 walk 6
 attack 6 3

@@ -1,5 +1,5 @@
 # built by tools/pelican.py from art/skeleton.svg
-cell 208 143 83 141
+cell 178 123 71 122
 idle 4
 walk 8
 attack 6 3
