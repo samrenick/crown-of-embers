@@ -1,0 +1,10 @@
+# walk, hurt, dodge, death: built by tools/pelican.py from art/elsa_moves.svg
+# Elsa's own look, from Gemini strips
+# cell width, height, anchor x, feet y (px within a cell)
+cell 239 134 121 130
+idle 4
+attack 5 2 @0,1,2,2,3
+walk 6
+hurt 3
+dodge 3
+death 5

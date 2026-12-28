@@ -1,0 +1,25 @@
+# robes hide the legs, so the boots do the walking under the hem
+walk
+  body:2 staff:-4,0,-5 hand:0,0,-3 foot_f:0,5,0 foot_b:0,-5,-1
+  body:2,0,-1 staff:-5,0,-5 hand:0,0,-3 foot_f:0,1,0 foot_b:-14,-1,-4
+  body:3,0,-2 staff:-6,0,-5 hand:0,0,-3 foot_f:0,-3,0 foot_b:0,4,-4
+  body:2 staff:-4,0,-5 hand:0,0,-3 foot_f:0,-6,-1 foot_b:0,7,0
+  body:2,0,-1 staff:-3,0,-5 hand:0,0,-3 foot_f:-14,-3,-4 foot_b:0,3,0
+  body:3,0,-2 staff:-2,0,-5 hand:0,0,-3 foot_f:0,3,-4 foot_b:0,-1,0
+
+hurt
+  +lids root:0,-5,0 body:-10 head:-10 staff:-8 arm:-14 foot_f:0,2,0
+  +lids root:0,-7,0 body:-13 head:-5 staff:-5 arm:-8 foot_f:0,2,0
+  root:0,-3,0 body:-5 staff:-3
+
+dodge
+  fall root:0,-6,0 body:-6 head:5 staff:-6 foot_b:0,-3,0
+  air root:-4,-18,-10 body:-7 head:8 staff:-12 foot_f:14,3,0 foot_b:14
+  fall root:0,-12,0 body:5 head:-4 staff:4 foot_b:0,-2,0
+
+death
+  fall +lids root:0,-4,0 body:-10 head:-10 staff:-6 arm:-14
+  fall root:0,-6,0 body:4,0,9 +lids head:12 staff:10 arm:30 -foot_b -foot_f
+  fall root:-34,-8,0 body:-6,0,6 +lids head:-4 staff:-8,-3,0 arm:30 foot_f:0,0,2 foot_b:0,0,2
+  fall root:-68,-2,0 body:-4 +lids head:4 staff:-8,-6,0 arm:55
+  fall root:-90,6,0 +lids head:6 staff:-3,-8,4 arm:68

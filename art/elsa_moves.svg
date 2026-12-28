@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 -30 370 260" data-feet="62,122" data-scale="1" data-raw="1" data-patch="elsa">
+  <!-- Elsa, cut from her quietest idle frame: staff, hand, head and boots come loose from the robe. -->
+  <defs>
+    <clipPath id="robe"><path d="M0 40H34V64H36.500L38 76 43 113H48V113.500H61V113.500L72 113.500V111.500H81L88 108V111H130V79H94L88 78 85 70 84 56 94 46H85V40L78 47 77 41 71 43 64 42 62 49 55 51H46V56H43V65L48 108 49 113.500H42L36 66V40zM0 66H36.500L38 90 41.500 114H0z"/></clipPath>
+    <clipPath id="armc"><path d="M84 54H96L107 59V68H96L94 78H88L85 70z"/></clipPath>
+    <clipPath id="staffc"><path d="M24 4H45V30L42 40V54L41.500 63 44 80 48.500 121V124H41.500L38 90 36.500 63 35 54V34L26 28z"/></clipPath>
+    <clipPath id="handc"><path d="M34 54H43.500V64H34z"/></clipPath>
+    <clipPath id="headc"><path d="M43 6H86V46H78L77 41 71 43 64 42 62 49 55 51H43z"/></clipPath>
+    <clipPath id="fb"><path d="M49.500 112.500H60.500V124H49.500z"/></clipPath>
+    <clipPath id="ff"><path d="M72 111H88V124H72z"/></clipPath>
+  </defs>
+  <g id="foot_b" data-pivot="55,112"><path d="M51 104h8v10h-8z" fill="#1c1420"/><image href="cell:elsa/idle/3" clip-path="url(#fb)"/></g>
+  <g id="foot_f" data-pivot="78,112"><path d="M74 104h8v9h-8z" fill="#1c1420"/><image href="cell:elsa/idle/3" clip-path="url(#ff)"/></g>
+  <g id="body" data-pivot="64,112"><path d="M36 66h7l5 38-7 1z" fill="#2a1a3c"/><path d="M84 58h6l2 18h-6z" fill="#2a1a3c"/><path d="M50 36h30v14h-34z" fill="#2c1c42"/><image href="cell:elsa/idle/3" clip-path="url(#robe)"/></g>
+  <g id="arm" data-parent="body" data-pivot="86,59"><image href="cell:elsa/idle/3" clip-path="url(#armc)"/></g>
+  <g id="staff" data-parent="body" data-pivot="39,59"><image href="cell:elsa/idle/3" clip-path="url(#staffc)"/><path d="M37 53h4v12h-3.500z" fill="#6b4630"/></g>
+  <g id="hand" data-parent="body" data-pivot="39,59"><image href="cell:elsa/idle/3" clip-path="url(#handc)"/></g>
+  <g id="head" data-parent="body" data-pivot="68,42"><image href="cell:elsa/idle/3" clip-path="url(#headc)"/></g>
+  <g id="lids" data-parent="head" data-pivot="68,42" data-hidden="1"><path d="M64 26h6v6h-6zM74 26h4v6h-4z" fill="#f6c99c"/><path d="M64 30h5v1h-5zM74 30h3v1h-3z" fill="#3a1c3c"/></g>
+</svg>
